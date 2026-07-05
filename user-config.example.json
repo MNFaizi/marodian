@@ -1,0 +1,53 @@
+{
+    "_comment": "Copy to user-config.json and edit. Secrets go in .env, not here. dryRun defaults to true (also settable via .env DRY_RUN).",
+    "dryRun": true,
+    "_comment_exchange": "Active exchange: binance (default) | bybit. Set matching API keys in .env, then restart.",
+    "exchange": "binance",
+    "quoteAsset": "USDT",
+    "testnet": false,
+    "binanceTestnet": false,
+    "_comment_bybit": "Bybit wallet endpoint account type (UNIFIED = modern UTA default | CONTRACT = classic).",
+    "bybitAccountType": "UNIFIED",
+
+    "maxPositions": 3,
+    "maxNotionalPerPosition": 500,
+    "_comment_maxRiskBalancePct": "Fraction of balance at risk across ALL positions. Per-trade margin = balance × this / maxPositions; notional = margin × leverage. Leverage auto-raises (up to maxLeverage) to reach deployAmountUsd min-open; only falls back to inflating margin if maxLeverage is exhausted.",
+    "maxRiskBalancePct": 0.2,
+    "maxLeverage": 5,
+    "defaultLeverage": 3,
+    "minBalanceToOpen": 20,
+    "marginType": "ISOLATED",
+    "serverSideStopLoss": true,
+
+    "deployAmountUsd": 50,
+    "_comment_positionSizePct": "[deprecated] superseded by maxRiskBalancePct. Kept for back-compat, unused in sizing.",
+    "positionSizePct": 0.2,
+    "stopLossPct": -8,
+    "takeProfitPct": 15,
+    "trailingTakeProfit": true,
+    "trailingTriggerPct": 8,
+    "trailingDropPct": 3,
+    "minLiquidationDistancePct": 15,
+    "maxAdverseFundingPct": 0.1,
+
+    "timeframe": "15m",
+    "screeningLimit": 12,
+    "minQuoteVolume24h": 50000000,
+    "_comment_evolveMinVolume": "Auto-raise the 24h volume floor toward winners' volume (one-way ratchet via evolveThresholds). Off by default — winner/loser volume distributions overlap, so it shrinks the candidate pool without lifting win rate. Set true only if you want the ratchet back.",
+    "evolveMinVolume": false,
+    "minOpenInterestUsd": 5000000,
+    "maxAbsFundingRate": 0.0005,
+    "requireTrend": true,
+
+    "managementIntervalMin": 10,
+    "screeningIntervalMin": 30,
+
+    "screeningModel": "openrouter/healer-alpha",
+    "managementModel": "openrouter/healer-alpha",
+    "generalModel": "openrouter/healer-alpha",
+
+    "_comment_darwin": "Darwinian signal weighting — boosts signals that correlate with wins, decays those with losses. Activates after darwinMinSamples closes (both winners & losers required).",
+    "darwinEnabled": true,
+    "darwinRecalcEvery": 5,
+    "darwinMinSamples": 10
+}
