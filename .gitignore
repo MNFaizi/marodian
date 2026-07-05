@@ -1,0 +1,18 @@
+## Environment
+.env
+
+# Log. state, decision, lesson, and signal-weight.json
+lessons.json
+user-config.json
+state.json
+decision-log.json
+logs
+node_modules
+signal-weights.json
+symbol-memory.json
+
+# Claude
+.claude
+
+# Docs
+docs

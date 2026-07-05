@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Marodian · Paper Trading Dashboard</title>
+<style>
+  :root {
+    --bg: #0c0f14; --panel: #141925; --panel2: #1a2030; --border: #243049;
+    --text: #e6ebf5; --muted: #8593ad; --green: #2ee6a6; --red: #ff5c7a;
+    --yellow: #ffce5c; --blue: #5aa9ff; --purple: #b58bff; --cyan: #4fd6e8;
+    --orange: #ff9f43; --gray: #8892a6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.45;
+  }
+  header.topbar {
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    padding: 12px 18px; border-bottom: 1px solid var(--border); background: var(--panel);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .brand { font-weight: 700; font-size: 17px; letter-spacing: .3px; }
+  .brand small { color: var(--muted); font-weight: 400; font-size: 12px; }
+  .kpis { display: flex; gap: 10px; flex-wrap: wrap; flex: 1; }
+  .kpi {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 9px;
+    padding: 7px 12px; min-width: 96px;
+  }
+  .kpi .label { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; }
+  .kpi .val { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px;
+    font-weight: 700; letter-spacing: .5px;
+  }
+  .badge.paper { background: rgba(74,169,255,.16); color: var(--blue); }
+  .badge.testnet { background: rgba(79,214,232,.16); color: var(--cyan); }
+  .badge.live  { background: rgba(255,92,122,.16); color: var(--red); }
+  .pos { color: var(--green); } .neg { color: var(--red); }
+  .controls { display: flex; align-items: center; gap: 10px; }
+  .clock { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  button.btn {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 6px 11px; font-size: 12.5px; cursor: pointer;
+  }
+  button.btn:hover { border-color: var(--blue); }
+  button.btn.off { opacity: .55; }
+
+  main { padding: 16px 18px 60px; max-width: 1480px; margin: 0 auto; }
+  .grid { display: grid; gap: 16px; }
+  .row2 { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 1100px) { .row2 { grid-template-columns: 1fr; } }
+
+  /* ─── Responsive (tablet → phone) ────────────────────────────────────────── */
+  @media (max-width: 760px) {
+    main { padding: 12px 12px 48px; }
+    .grid { gap: 12px; }
+    header.topbar { gap: 10px; padding: 10px 12px; }
+    .brand { font-size: 15px; }
+    .kpis { gap: 8px; }
+    .kpi { min-width: 88px; padding: 6px 10px; }
+    .kpi .val { font-size: 15px; }
+    .card > h2 { padding: 9px 12px; font-size: 12px; }
+    #equityWrap { padding: 12px 12px 4px; }
+    #equity svg { height: 130px; }
+  }
+  @media (max-width: 480px) {
+    /* let the tall, wrapping header scroll away instead of eating the viewport */
+    header.topbar { position: static; flex-direction: column; align-items: stretch; gap: 8px; }
+    .brand { width: 100%; }
+    .controls { width: 100%; justify-content: space-between; }
+    .kpi { flex: 1 1 calc(50% - 4px); min-width: 0; }   /* 2 KPIs per row */
+    .kpi .label { font-size: 9.5px; }
+    .kpi .val { font-size: 14px; }
+    th, td { padding: 6px 8px; font-size: 12px; }
+    .logrow { padding: 2px 10px; }
+    .logrow .lts { flex: 0 0 52px; }
+    .logrow .lcat { flex: 0 0 62px; }
+    #equity svg { height: 110px; }
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    overflow: hidden;
+  }
+  .card > h2 {
+    margin: 0; padding: 11px 15px; font-size: 13px; text-transform: uppercase;
+    letter-spacing: .8px; color: var(--muted); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px; justify-content: space-between;
+  }
+  .card > h2 .count { color: var(--text); background: var(--panel2); border-radius: 20px; padding: 1px 8px; font-size: 11px; }
+  .card > h2 .stale { margin-left: 8px; font-size: 10.5px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .card > h2 .stale.warn { color: var(--yellow); }
+  .card > h2 .stale.stale-old { color: var(--red); }
+  .card-body { padding: 0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 12px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; position: sticky; top: 0; background: var(--panel); }
+  td.l, th.l { text-align: left; }
+  tbody tr:hover { background: var(--panel2); }
+  .sym { font-weight: 650; }
+  .side { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 5px; }
+  .side.LONG { background: rgba(46,230,166,.14); color: var(--green); }
+  .side.SHORT { background: rgba(255,92,122,.14); color: var(--red); }
+  .pill { font-size: 10.5px; padding: 1px 6px; border-radius: 5px; background: var(--panel2); color: var(--muted); }
+  .num { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+  .instr { max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-style: italic; }
+
+  #equityWrap { padding: 14px 16px 6px; }
+  #equity svg { width: 100%; height: 150px; display: block; }
+  .scroll { max-height: 360px; overflow: auto; }
+
+  #log { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; }
+  #logBody { padding: 6px 0; }
+  .logrow { display: flex; gap: 9px; padding: 2px 15px; border-bottom: 1px solid rgba(36,48,73,.4); }
+  .logrow:hover { background: var(--panel2); }
+  .logrow .lts { color: var(--muted); flex: 0 0 66px; }
+  .logrow .lcat { flex: 0 0 78px; font-weight: 600; }
+  .logrow .lmsg { white-space: pre-wrap; word-break: break-word; }
+  .filters { display: flex; gap: 5px; flex-wrap: wrap; padding: 7px 15px; border-bottom: 1px solid var(--border); }
+  .chip { font-size: 10.5px; padding: 2px 8px; border-radius: 20px; border: 1px solid var(--border); background: var(--panel2); cursor: pointer; color: var(--muted); user-select: none; }
+  .chip.on { color: var(--text); border-color: var(--blue); }
+
+  .empty { padding: 28px; text-align: center; color: var(--muted); }
+  .reason { font-size: 11px; color: var(--muted); }
+  .toast { position: fixed; bottom: 16px; right: 16px; background: var(--panel2); border: 1px solid var(--border); padding: 9px 14px; border-radius: 8px; font-size: 12px; opacity: 0; transition: opacity .3s; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">Marodian <small>paper trading monitor</small></div>
+  <div class="kpis" id="kpis">
+    <div class="kpi"><div class="label">Mode</div><div class="val"><span class="badge paper" id="kMode">—</span></div></div>
+    <div class="kpi"><div class="label">Equity</div><div class="val num" id="kEquity">—</div></div>
+    <div class="kpi"><div class="label">Balance</div><div class="val num" id="kBalance">—</div></div>
+    <div class="kpi"><div class="label">Margin Used</div><div class="val num" id="kMargin">—</div></div>
+    <div class="kpi"><div class="label">Return</div><div class="val num" id="kReturn">—</div></div>
+    <div class="kpi"><div class="label">Open</div><div class="val num" id="kOpen">—</div></div>
+    <div class="kpi"><div class="label">Win Rate</div><div class="val num" id="kWin">—</div></div>
+    <div class="kpi"><div class="label">Realized</div><div class="val num" id="kRealized">—</div></div>
+  </div>
+  <div class="controls">
+    <span class="clock" id="clock">—</span>
+    <button class="btn" id="refreshBtn" title="Toggle auto-refresh">⏸ Pause</button>
+  </div>
+</header>
+
+<main class="grid">
+  <div class="card" id="equityCard">
+    <h2>Equity Curve <span class="count" id="eqCount"></span></h2>
+    <div id="equityWrap"><div id="equity"></div></div>
+  </div>
+
+  <div class="grid row2">
+    <div class="card">
+      <h2>Open Positions <span class="count" id="posCount">0</span><span class="stale" id="posStale" title="How stale the shown price/PnL are vs the exchange — a gap here is lag, not a wrong calc">…</span></h2>
+      <div class="card-body scroll" id="posBody"><div class="empty">No open positions.</div></div>
+    </div>
+    <div class="card">
+      <h2>Closed Trades <span class="count" id="tradeCount">0</span></h2>
+      <div class="card-body scroll" id="tradeBody"><div class="empty">No closed trades yet.</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Agent Activity Log <span class="count" id="logCount">0</span></h2>
+    <div class="filters" id="filters"></div>
+    <div class="scroll" id="log" style="max-height:420px;"><div id="logBody"><div class="empty">Waiting for log lines…</div></div></div>
+  </div>
+
+  <div class="grid row2">
+    <div class="card">
+      <h2>Decisions <span class="count" id="decCount">0</span></h2>
+      <div class="card-body scroll" id="decBody" style="max-height:340px;"><div class="empty">No decisions logged.</div></div>
+    </div>
+    <div class="card">
+      <h2>Tool Actions <span class="count" id="actCount">0</span></h2>
+      <div class="card-body scroll" id="actBody" style="max-height:340px;"><div class="empty">No tool actions logged.</div></div>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const fmt = (n, d = 2) => n == null || !isFinite(n) ? "—" : Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const money = (n) => (n == null || !isFinite(n) ? "—" : "$" + fmt(n, 2));
+const pct = (n) => (n == null || !isFinite(n) ? "—" : (n >= 0 ? "+" : "") + fmt(n, 1) + "%");
+const cls = (n) => (n == null ? "" : n > 0 ? "pos" : n < 0 ? "neg" : "muted");
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ago = (iso) => {
+  if (!iso) return "—";
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return Math.floor(s) + "s";
+  if (s < 3600) return Math.floor(s / 60) + "m";
+  if (s < 86400) return Math.floor(s / 3600) + "h";
+  return Math.floor(s / 86400) + "d";
+};
+const holdMin = (a, b) => {
+  if (!a || !b) return "—";
+  const m = Math.round((new Date(b) - new Date(a)) / 60000);
+  if (!isFinite(m)) return "—";
+  return m < 60 ? m + "m" : (m / 60).toFixed(1) + "h";
+};
+
+async function fetchJSON(path) {
+  const r = await fetch(path, { headers: { Accept: "application/json" } });
+  if (!r.ok) throw new Error(`${path} → ${r.status}`);
+  return r.json();
+}
+
+let autoRefresh = true;
+let lastLogTs = null;
+let lastPositionsAt = null;   // epoch ms of last successful /api/positions fetch
+let LOG_CAP = 600;
+let activeCats = new Set();   // empty = show all
+
+// ─── KPI / overview ────────────────────────────────────────────────────────
+async function pollOverview() {
+  try {
+    const d = await fetchJSON("/api/overview");
+    const a = d.account || {};
+    $("kMode").textContent = d.label || (d.mode || "?").toUpperCase();
+    $("kMode").className = "badge " + (d.mode === "paper" ? "paper" : (d.testnet ? "testnet" : "live"));
+    $("kMode").title = d.sub || "";
+    document.title = "Marodian · " + (d.title || "Dashboard");
+    const brandSub = document.querySelector(".brand small");
+    if (brandSub) brandSub.textContent = d.sub || "";
+
+    const equity = a.equity_usd ?? a.margin_balance_usd ?? null;
+    const balance = a.balance_usd ?? a.available_usdt ?? null;
+    const starting = a.starting_balance_usd ?? null;
+    $("kEquity").textContent = money(equity);
+    $("kBalance").textContent = money(balance);
+    $("kMargin").textContent = money(a.margin_used_usd);
+
+    if (starting && equity != null) {
+      const ret = (equity - starting) / starting * 100;
+      const el = $("kReturn");
+      el.textContent = pct(ret);
+      el.className = "val num " + cls(ret);
+    } else { $("kReturn").textContent = "—"; }
+
+    $("kOpen").textContent = a.open_positions ?? 0;
+    $("kWin").textContent = d.stats && d.stats.win_rate != null ? d.stats.win_rate + "%" : "—";
+    $("kRealized").textContent = money(a.closed_pnl_usd ?? (d.stats && d.stats.realized_pnl_usd));
+    $("clock").textContent = a.updated_at ? "updated " + ago(a.updated_at) + " ago" : "—";
+  } catch (e) { /* transient */ }
+}
+
+// ─── Open positions ────────────────────────────────────────────────────────
+async function pollPositions() {
+  try {
+    const d = await fetchJSON("/api/positions");
+    lastPositionsAt = Date.now();   // mark freshness for the staleness badge
+    const rows = d.positions || [];
+    $("posCount").textContent = rows.length;
+    const body = $("posBody");
+    if (!rows.length) { body.innerHTML = '<div class="empty">No open positions.</div>'; return; }
+    const html = `<table><thead><tr>
+      <th class="l">Symbol</th><th>Side</th><th>Lev</th><th>Entry</th><th>Mark</th>
+      <th>PnL %</th><th>PnL $</th><th>Liq dist</th><th>Peak</th><th>Age</th><th class="l">SL / TP</th>
+    </tr></thead><tbody>${rows.map((p) => `
+      <tr>
+        <td class="l sym">${esc(p.symbol)}</td>
+        <td><span class="side ${p.side}">${esc(p.side)}</span></td>
+        <td class="num">${p.leverage}x</td>
+        <td class="num">${fmt(p.entry_price)}</td>
+        <td class="num">${fmt(p.mark_price)}</td>
+        <td class="num ${cls(p.pnl_pct)}">${pct(p.pnl_pct)}</td>
+        <td class="num ${cls(p.unrealized_pnl_usd)}">${money(p.unrealized_pnl_usd)}</td>
+        <td class="num ${p.liquidation_distance_pct != null && p.liquidation_distance_pct <= 15 ? "neg" : ""}">${p.liquidation_distance_pct != null ? fmt(p.liquidation_distance_pct, 1) + "%" : "—"}</td>
+        <td class="num">${p.peak_pnl_pct != null ? fmt(p.peak_pnl_pct, 1) + "%" : "—"}${p.trailing_active ? ' <span class="pill" style="color:var(--yellow)">trail</span>' : ""}</td>
+        <td class="num">${p.age_minutes != null ? p.age_minutes + "m" : "—"}</td>
+        <td class="l muted num">${fmt(p.stop_loss_price)} / ${fmt(p.take_profit_price)}</td>
+      </tr>`).join("")}</tbody></table>${rows.some((p) => p.instruction) ? `<div style="padding:8px 15px;border-top:1px solid var(--border)">${rows.filter((p) => p.instruction).map((p) => `<div><b>${esc(p.symbol)}:</b> <span class="instr">${esc(p.instruction)}</span></div>`).join("")}</div>` : ""}`;
+    body.innerHTML = html;
+  } catch (e) { /* transient */ }
+}
+
+// ─── Closed trades + equity curve ──────────────────────────────────────────
+async function pollTrades() {
+  try {
+    const d = await fetchJSON("/api/trades");
+    const trades = d.trades || [];
+    $("tradeCount").textContent = trades.length;
+    $("eqCount").textContent = trades.length + " trades";
+    drawEquity(trades);
+    const body = $("tradeBody");
+    if (!trades.length) { body.innerHTML = '<div class="empty">No closed trades yet.</div>'; return; }
+    const html = `<table><thead><tr>
+      <th class="l">Symbol</th><th>Side</th><th>Lev</th><th>PnL %</th><th>PnL $</th>
+      <th class="l">Reason</th><th>Hold</th><th>Closed</th>
+    </tr></thead><tbody>${trades.map((t) => `
+      <tr>
+        <td class="l sym">${esc(t.symbol)}</td>
+        <td><span class="side ${t.side}">${esc(t.side)}</span></td>
+        <td class="num">${t.leverage}x</td>
+        <td class="num ${cls(t.pnl_pct)}">${pct(t.pnl_pct)}</td>
+        <td class="num ${cls(t.pnl_usd)}">${money(t.pnl_usd)}</td>
+        <td class="l"><span class="reason">${esc(t.close_reason || "closed")}</span></td>
+        <td class="num">${holdMin(t.opened_at, t.closed_at)}</td>
+        <td class="num muted">${ago(t.closed_at)}</td>
+      </tr>`).join("")}</tbody></table>`;
+    body.innerHTML = html;
+  } catch (e) { /* transient */ }
+}
+
+function drawEquity(trades) {
+  const wrap = $("equity");
+  // chronological (oldest first) cumulative realized PnL
+  const chrono = trades.slice().reverse();
+  let bal = 0;
+  const pts = [0, ...chrono.map((t) => (bal += Number(t.pnl_usd || 0)))];
+  const W = 1000, H = 150, pad = 6;
+  const min = Math.min(0, ...pts), max = Math.max(0, ...pts);
+  const span = (max - min) || 1;
+  const X = (i) => pad + (i / (pts.length - 1 || 1)) * (W - pad * 2);
+  const Y = (v) => pad + (1 - (v - min) / span) * (H - pad * 2);
+  const zeroY = Y(0);
+  const line = pts.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(" ");
+  const area = `${line} L ${X(pts.length - 1).toFixed(1)} ${zeroY} L ${X(0).toFixed(1)} ${zeroY} Z`;
+  const stroke = bal >= 0 ? "var(--green)" : "var(--red)";
+  const fill = bal >= 0 ? "rgba(46,230,166,.14)" : "rgba(255,92,122,.14)";
+  wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    <line x1="0" y1="${zeroY}" x2="${W}" y2="${zeroY}" stroke="var(--border)" stroke-dasharray="3 4" />
+    <path d="${area}" fill="${fill}" />
+    <path d="${line}" fill="none" stroke="${stroke}" stroke-width="2" />
+  </svg>`;
+}
+
+// ─── Agent activity log (incremental) ──────────────────────────────────────
+const CAT_COLOR = {
+  paper: "var(--cyan)", state: "var(--blue)", manage: "var(--yellow)", screen: "var(--purple)",
+  screen_error: "var(--purple)", opportunity: "var(--green)", cron: "var(--gray)", decision: "var(--blue)",
+  lessons: "var(--orange)", error: "var(--red)", warn: "var(--orange)", manage_error: "var(--red)",
+  state_error: "var(--red)", dashboard_error: "var(--red)", dashboard_warn: "var(--orange)",
+};
+function catColor(c) { return CAT_COLOR[c] || "var(--gray)"; }
+
+async function pollLog() {
+  try {
+    const since = lastLogTs ? `&since=${encodeURIComponent(lastLogTs)}` : "";
+    const d = await fetchJSON("/api/log?lines=300" + since);
+    const lines = d.lines || [];
+    if (d.latest_ts) lastLogTs = d.latest_ts;
+    if (!lines.length) return;
+    const body = $("logBody");
+    if (body.querySelector(".empty")) body.innerHTML = "";
+
+    // collect categories for chips
+    const cats = new Set();
+    for (const l of lines) { if (l.category && l.category !== "other") cats.add(l.category); }
+    if (cats.size) refreshChips(cats);
+
+    const sc = $("log");
+    const wasNearTop = sc.scrollTop <= 40; // newest rows live at the top
+
+    // Newest first: the API returns each batch oldest→newest, so reverse it and
+    // prepend — the freshest line always ends up at the top, older ones below.
+    const frag = document.createDocumentFragment();
+    for (const l of lines.slice().reverse()) {
+      if (activeCats.size && !activeCats.has(l.category)) continue;
+      const row = document.createElement("div");
+      row.className = "logrow";
+      row.dataset.cat = l.category;
+      const t = l.ts ? new Date(l.ts).toLocaleTimeString("en-GB", { hour12: false }) : "--:--:--";
+      row.innerHTML = `<span class="lts">${t}</span><span class="lcat" style="color:${catColor(l.category)}">${esc(l.category)}</span><span class="lmsg">${esc(l.message)}</span>`;
+      frag.appendChild(row);
+    }
+    body.insertBefore(frag, body.firstChild);
+
+    // cap DOM size — oldest entries are now at the bottom
+    while (body.children.length > LOG_CAP) body.removeChild(body.lastChild);
+    $("logCount").textContent = body.children.length;
+
+    // keep the newest rows (top) in view when the reader is already near the top
+    if (wasNearTop) sc.scrollTop = 0;
+  } catch (e) { /* transient */ }
+}
+
+function refreshChips(cats) {
+  const f = $("filters");
+  const known = new Set([...f.querySelectorAll(".chip")].map((c) => c.dataset.cat));
+  for (const c of cats) {
+    if (known.has(c)) continue;
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.dataset.cat = c;
+    chip.textContent = c;
+    chip.style.color = catColor(c);
+    chip.onclick = () => {
+      if (activeCats.has(c)) { activeCats.delete(c); chip.classList.remove("on"); }
+      else { activeCats.add(c); chip.classList.add("on"); }
+      // re-apply filter to existing rows
+      for (const row of $("logBody").children) {
+        row.style.display = activeCats.size && !activeCats.has(row.dataset.cat) ? "none" : "";
+      }
+    };
+    f.appendChild(chip);
+  }
+}
+
+// ─── Decisions + actions ───────────────────────────────────────────────────
+async function pollDecisions() {
+  try {
+    const d = await fetchJSON("/api/decisions");
+    const rows = d.decisions || [];
+    $("decCount").textContent = rows.length;
+    const body = $("decBody");
+    if (!rows.length) { body.innerHTML = '<div class="empty">No decisions logged.</div>'; return; }
+    body.innerHTML = rows.slice(0, 60).map((x) => `
+      <div style="padding:8px 14px;border-bottom:1px solid var(--border)">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span class="pill">${esc(x.actor)}</span>
+          <b>${esc((x.type || "").toUpperCase())}</b>
+          ${x.metrics && x.metrics.pnl_pct != null ? `<span class="num ${cls(x.metrics.pnl_pct)}">${pct(x.metrics.pnl_pct)}</span>` : ""}
+          <span class="muted" style="margin-left:auto;font-size:11px">${ago(x.ts)}</span>
+        </div>
+        ${x.summary ? `<div style="margin-top:3px">${esc(x.summary)}</div>` : ""}
+        ${x.reason ? `<div class="reason" style="margin-top:2px">${esc(x.reason)}</div>` : ""}
+      </div>`).join("");
+  } catch (e) { /* transient */ }
+}
+
+async function pollActions() {
+  try {
+    const d = await fetchJSON("/api/actions?lines=120");
+    const rows = (d.actions || []).slice().reverse(); // newest first
+    $("actCount").textContent = rows.length;
+    const body = $("actBody");
+    if (!rows.length) { body.innerHTML = '<div class="empty">No tool actions logged.</div>'; return; }
+    const a = (x) => x.args || {}, r = (x) => x.result || {};
+    body.innerHTML = `<table><thead><tr><th class="l">Action</th><th>Detail</th><th>PnL $</th><th>ms</th><th>When</th></tr></thead><tbody>${rows.slice(0, 80).map((x) => {
+      const ok = x.success !== false;
+      const detail = {
+        open_position: `${a(x).symbol} ${a(x).side} ${a(x).leverage}x $${a(x).notional_usd}`,
+        close_position: `${a(x).symbol || ""}`,
+        set_leverage: `${a(x).symbol} ${a(x).leverage}x`,
+      }[x.tool] || "";
+      return `<tr>
+        <td class="l"><span style="color:${ok ? "var(--green)" : "var(--red)"}">${ok ? "✓" : "✗"}</span> ${esc(x.tool)}</td>
+        <td class="l num muted">${esc(detail)}</td>
+        <td class="num ${cls(r(x).pnl_usd)}">${r(x).pnl_usd != null ? money(r(x).pnl_usd) : "—"}</td>
+        <td class="num muted">${x.duration_ms != null ? x.duration_ms : "—"}</td>
+        <td class="num muted">${ago(x.timestamp)}</td>
+      </tr>`;
+    }).join("")}</tbody></table>`;
+  } catch (e) { /* transient */ }
+}
+
+// ─── Refresh control ───────────────────────────────────────────────────────
+let timers = [];
+function startPolling() {
+  const run = (fn, ms) => setInterval(fn, ms);
+  pollOverview(); pollPositions(); pollTrades(); pollLog(); pollDecisions(); pollActions();
+  timers = [
+    run(pollOverview, 2000), run(pollPositions, 2000), run(pollTrades, 2000),
+    run(pollLog, 3000), run(pollDecisions, 10000), run(pollActions, 10000),
+  ];
+}
+function stopPolling() { for (const t of timers) clearInterval(t); timers = []; }
+
+$("refreshBtn").onclick = () => {
+  autoRefresh = !autoRefresh;
+  const b = $("refreshBtn");
+  if (autoRefresh) { b.textContent = "⏸ Pause"; b.classList.remove("off"); startPolling(); toast("Auto-refresh on"); }
+  else { b.textContent = "▶ Resume"; b.classList.add("off"); stopPolling(); toast("Auto-refresh paused"); }
+};
+
+let toastT = null;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1600);
+}
+
+// ─── Positions staleness badge ─────────────────────────────────────────────
+// A 1s ticker (NOT cleared by stopPolling) so a paused or stalled feed visibly
+// ages instead of looking frozen — making clear a price/PnL gap is lag, not a
+// wrong calculation. Normal at 2s poll = 0-2s; >4s warns, >10s = feed stalled.
+function updatePosStale() {
+  const el = $("posStale");
+  if (!el) return;
+  if (lastPositionsAt == null) { el.textContent = "…"; el.className = "stale"; return; }
+  const s = Math.max(0, Math.floor((Date.now() - lastPositionsAt) / 1000));
+  el.textContent = "updated " + s + "s ago";
+  el.className = "stale" + (s > 10 ? " stale-old" : s > 4 ? " warn" : "");
+}
+updatePosStale();
+setInterval(updatePosStale, 1000);
+
+startPolling();
+</script>
+</body>
+</html>

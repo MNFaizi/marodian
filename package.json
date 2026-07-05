@@ -1,0 +1,33 @@
+{
+  "name": "marodian",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Autonomous Binance USDT-M Futures trading agent, LLM-powered (ported from Meridian)",
+  "main": "index.js",
+  "bin": {
+    "marodian": "cli.js"
+  },
+  "scripts": {
+    "setup": "node setup.js",
+    "start": "node index.js",
+    "dev": "DRY_RUN=true node index.js",
+    "dashboard": "node dashboard.js",
+    "test": "npm run test:syntax",
+    "test:syntax": "find . -path ./node_modules -prune -o -name '*.js' -exec node --check {} \\;",
+    "env:encrypt": "node scripts/envrypt.js encrypt",
+    "pm2:start": "pm2 start ecosystem.config.cjs",
+    "pm2:restart": "pm2 restart marodian --update-env",
+    "pm2:logs": "pm2 logs marodian --lines 100",
+    "pm2:dashboard": "pm2 start ecosystem.config.cjs --only marodian-dashboard --update-env",
+    "pm2:dashboard:logs": "pm2 logs marodian-dashboard --lines 100"
+  },
+  "dependencies": {
+    "dotenv": "^17.3.1",
+    "jsonrepair": "^3.13.3",
+    "node-cron": "^3.0.3",
+    "openai": "^4.73.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
