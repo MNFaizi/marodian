@@ -2,7 +2,7 @@
  * tools/exchanges/bybit.js — Bybit V5 adapter (linear / USDT perpetuals).
  *
  * Pure transport + shape mapping. Implements the SAME named interface as
- * tools/binance-client.js: every function returns the Binance-shaped object the
+ * tools/exchanges/binance.js: every function returns the Binance-shaped object the
  * consumer files (wallet/positions/trading/market/screening/chart-indicators/
  * paper-trading) already consume, so they need no per-exchange logic.
  *
@@ -11,7 +11,7 @@
  * Symbols are identical to Binance (BTCUSDT); `category=linear` everywhere.
  * Reference: https://bybit-exchange.github.io/docs/v5/
  *
- * Like binance-client.js, this is transport-only — no DRY_RUN knowledge. Order
+ * Like the Binance adapter, this is transport-only — no DRY_RUN knowledge. Order
  * gating happens at the tool / executor layer.
  */
 

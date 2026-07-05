@@ -6,8 +6,8 @@
  * interface, so consumer files just `import * as exchange from "./exchange.js"`
  * and call exchange.<fn>() regardless of the active exchange.
  *
- * Both adapters implement the identical contract defined by binance-client.js,
- * returning Binance-shaped objects; the Bybit adapter does the translation.
+ * Both adapters implement the identical contract (returning Binance-shaped
+ * objects); the Bybit adapter does the translation.
  */
 
 import { config } from "../config.js";

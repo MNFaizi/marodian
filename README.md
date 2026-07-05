@@ -109,7 +109,10 @@ telegram.js         Transport + open/close/liquidation notifications
 cli.js              Every tool as a subcommand (JSON)
 
 tools/
-  binance-client.js  HMAC-signed REST client (/fapi/v1, /fapi/v2)
+  exchanges/
+    binance.js       Binance HMAC-signed REST client (/fapi/v1, /fapi/v2)
+    bybit.js         Bybit V5 adapter — translates to Binance-shaped objects
+  exchange.js        Active-exchange dispatcher (binance | bybit via config.exchange.id)
   trading.js         open/close/leverage/TP/SL — DRY_RUN-gated order execution
   positions.js       positions, PnL, open orders
   wallet.js          account balances
