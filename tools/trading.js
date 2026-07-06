@@ -210,11 +210,14 @@ export async function openPosition({
       await exchange.setMarginType({ symbol: sym, marginType: config.risk.marginType, leverage: lev });
     } catch (e) {
       // Only the idempotent "already at target margin type" case is safe to ignore
-      // (Binance -4046, or Bybit's equivalent "no need / not modified"). Any other
-      // error means the switch failed and the order below opens on the OLD margin
-      // type — surface it so the position isn't silently cross instead of isolated.
+      // (Binance -4046, or Bybit's equivalent "no need / not modified"). Bybit demo
+      // trading also rejects the switch-isolated endpoint outright (retCode 10032,
+      // "Demo trading are not supported") — the account has a single fixed margin
+      // mode there, so this is likewise safe to ignore. Any other error means the
+      // switch failed and the order below opens on the OLD margin type — surface
+      // it so the position isn't silently cross instead of isolated.
       const msg = String(e?.message || "");
-      const benign = e?.binanceCode === -4046 || /no need to change|already|not modified|unchanged|-4046/i.test(msg);
+      const benign = e?.binanceCode === -4046 || e?.bybitCode === 10032 || /no need to change|already|not modified|unchanged|-4046/i.test(msg);
       if (!benign) log("warn", `setMarginType failed for ${sym} → ${config.risk.marginType}: ${msg} (opening on existing margin type)`);
     }
 

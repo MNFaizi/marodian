@@ -22,22 +22,59 @@ async function fundingMap() {
 }
 
 /**
- * Score a candidate 0..100. `trend` from Supertrend, `rsi`, `funding`,
- * momentum (24h change), volume. Suggested side derives from Supertrend.
+ * RSI score (−12..15), asymmetric plateau. Favors the dip-buy→continuation
+ * zone (RSI 25..66 for LONG); penalizes chasing overbought (>66) and applies
+ * a falling-knife caution only at extreme oversold (<25). SHORT mirrors via
+ * 100 − rsi, i.e. extreme overbought >75 gets the caution.
  */
-function scoreCandidate({ trend, rsiVal, funding, changePct, quoteVolume, side }) {
+function rsiScoreFor(side, rsi) {
+  if (rsi == null) return 0;
+  const r = side === "LONG" ? rsi : 100 - rsi; // orient as if LONG
+  let s;
+  if (r >= 25 && r <= 66) s = 15;              // dip-buy → continuation: ideal
+  else if (r > 66) s = 15 - (r - 66) * 1.2;    // overbought → chase penalty (may go negative)
+  else s = 15 - (25 - r) * 0.8;                // extreme oversold (<25) → falling-knife caution
+  return clamp(s, -12, 15);
+}
+
+/**
+ * Score a candidate 0..100. `trend` from Supertrend, `rsi`, `funding`,
+ * momentum (24h change), volume. Penalizes extended entries (price stretched
+ * past Bollinger band / far from Supertrend line) so the screener stops
+ * chasing local extremes. Suggested side derives from Supertrend.
+ */
+function scoreCandidate({ trend, rsiVal, funding, changePct, quoteVolume, side,
+                          close, bbUpper, bbLower, stValue, atr }) {
   // Trend (0..40)
   let trendScore = 0;
   if (trend.breakUp || trend.breakDown) trendScore = 40;
   else if (trend.direction === "bullish" || trend.direction === "bearish") trendScore = 28;
 
-  // RSI aligned (0..15)
-  let rsiScore = 0;
-  if (rsiVal != null) rsiScore = side === "LONG" ? clamp((rsiVal - 50) * 1.2, 0, 15) : clamp((50 - rsiVal) * 1.2, 0, 15);
+  // RSI (−12..15): asymmetric plateau — see rsiScoreFor
+  const rsiScore = rsiScoreFor(side, rsiVal);
 
-  // Momentum aligned (0..15)
-  const momentum = side === "LONG" ? changePct : -changePct;
-  const momentumScore = clamp(momentum * 1.5, 0, 15);
+  // Momentum aligned (0..10) with blow-off penalty: reward trend, stop
+  // rewarding once already pumped hard, then subtract at the extreme.
+  const mom = side === "LONG" ? changePct : -changePct;
+  let momentumScore = clamp(mom * 1.5, 0, 10);
+  if (mom > 12) momentumScore -= (mom - 12) * 0.8;
+
+  // Extension penalty via Bollinger %B (0..−12): stretched past the band
+  // (LONG above upper / SHORT below lower) = mean-reversion risk.
+  let extPenalty = 0;
+  if (close != null && bbUpper != null && bbLower != null && bbUpper > bbLower) {
+    const pctB = (close - bbLower) / (bbUpper - bbLower); // 0=lower, 1=upper
+    const overshoot = side === "LONG" ? pctB - 0.8 : 0.2 - pctB;
+    if (overshoot > 0) extPenalty -= Math.min(overshoot * 40, 12);
+  }
+
+  // Distance-to-Supertrend penalty (ATR-normalized): entering far from the
+  // trailing stop means a worse fill and a wider adverse move to the flip.
+  let distPenalty = 0;
+  if (close != null && stValue != null && atr) {
+    const distAtr = Math.abs(close - stValue) / atr;
+    if (distAtr > 2) distPenalty -= Math.min((distAtr - 2) * 4, 12);
+  }
 
   // Funding favorability (0..10): negative funding favors longs, positive favors shorts
   const fundingPct = (funding || 0) * 100;
@@ -47,8 +84,9 @@ function scoreCandidate({ trend, rsiVal, funding, changePct, quoteVolume, side }
   // Volume (0..10): log scale
   const volumeScore = clamp(Math.log10(Math.max(quoteVolume, 1) / 1e6) * 2, 0, 10);
 
-  const raw = trendScore + rsiScore + momentumScore + fundingScore + volumeScore;
-  return Math.round((raw / 90) * 100);
+  const raw = trendScore + rsiScore + momentumScore + fundingScore + volumeScore
+            + extPenalty + distPenalty;
+  return Math.round((clamp(raw, 0, 90) / 90) * 100);
 }
 
 /**
@@ -108,10 +146,16 @@ export async function getTopCandidates({ limit } = {}) {
       const oiUsdVal = oiRes ? Number(oiRes.openInterest) * Number(ticker.lastPrice) : 0;
       if (cfg.minOpenInterestUsd != null && oiUsdVal && oiUsdVal < cfg.minOpenInterestUsd) continue;
 
+      const lat = ind?.latest || {};
       const score = scoreCandidate({
         trend, rsiVal, funding: fund,
         changePct: Number(ticker.priceChangePercent),
         quoteVolume: Number(ticker.quoteVolume), side,
+        close: lat.candle?.close ?? null,
+        bbUpper: lat.bollinger?.upper ?? null,
+        bbLower: lat.bollinger?.lower ?? null,
+        stValue: lat.supertrend?.value ?? null,
+        atr: lat.atr ?? null,
       });
 
       evaluated.push({
