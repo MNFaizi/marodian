@@ -33,7 +33,7 @@ function parseEncryptedKeys(filePath) {
   return encrypted;
 }
 
-function getEnvcryptKey(keyPath = DEFAULT_KEY_PATH) {
+export function getEnvcryptKey(keyPath = DEFAULT_KEY_PATH) {
   const key =
     process.env.ENVRYPT_KEY ||
     process.env.ENVCRYPT_KEY ||
@@ -46,7 +46,7 @@ function getEnvcryptKey(keyPath = DEFAULT_KEY_PATH) {
   return key;
 }
 
-function shouldEncryptEnvKey(envKey) {
+export function shouldEncryptEnvKey(envKey) {
   return envKey.endsWith("_KEY") ||
     envKey.startsWith("ENVRIPT_") ||
     /(?:PRIVATE|SECRET|TOKEN|PASSPHRASE|PASSWORD|MNEMONIC)/i.test(envKey);

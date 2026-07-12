@@ -24,7 +24,8 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { config, repoPath } from "./src/core/config.js";
+import { config, repoPath, reloadConfig } from "./src/core/config.js";
+import { envryptEncrypt, getEnvcryptKey, shouldEncryptEnvKey } from "./src/core/envcrypt.js";
 import { log } from "./src/core/logger.js";
 import { getAccount, getBalanceView, getOpenPositionsMarked, isPaperMode } from "./src/trading/paper-trading.js";
 import { getStateSummary, getTrackedPositions } from "./src/core/state.js";
@@ -33,6 +34,32 @@ import { getPerformanceHistory } from "./src/strategy/lessons.js";
 
 const HTML_FILE = repoPath("dashboard.html");
 const LOG_DIR = repoPath("logs");
+const BOT_PID_FILE = repoPath("marodian.pid");
+const USER_CONFIG_PATH = repoPath("user-config.json");
+const ENV_PATH = repoPath(".env");
+const MASK = "••••••••"; // secret sentinel — value never sent to browser
+const ENV_KEY_RE = /^[A-Z_][A-Z0-9_]*$/;
+
+// Dedicated-toggle env keys (rendered as switches in the UI, not as generic .env
+// inputs). `cold: true` means it is captured at boot or dangerous to flip, so the
+// toggle writes .env but only takes effect after a restart; `danger` is the value
+// that requires a confirm() before applying (live trading / mainnet).
+const TOGGLES_SPEC = [
+  { key: "EXCHANGE",  label: "Exchange",     kind: "binary", on: "bybit", off: "binance", cold: true },
+  { key: "TESTNET",   label: "Testnet",      kind: "bool",   cold: true, danger: "false" },
+  { key: "TRADE_MODE",label: "Trade mode",   kind: "binary", on: "live", off: "paper",   cold: true, danger: "live" },
+  { key: "ALLOW_SELF_UPDATE", label: "Self-update", kind: "bool", cold: false },
+  { key: "BYBIT_ACCOUNT_TYPE", label: "Bybit acct", kind: "binary", on: "CONTRACT", off: "UNIFIED", cold: false },
+  { key: "LOG_LEVEL", label: "Log level",    kind: "select", options: ["debug", "info", "warn", "error"], cold: true },
+];
+
+/** Normalize a raw .env value into the toggle's `state` (bool for bool/binary, option for select). */
+function apiToggleState(spec, raw) {
+  const v = String(raw ?? "").trim().toLowerCase();
+  if (spec.kind === "bool") return ["true", "1", "yes", "on"].includes(v);
+  if (spec.kind === "binary") return v === String(spec.on).toLowerCase();
+  return spec.options.includes(v) ? v : (spec.options[1] ?? spec.options[0] ?? "");
+}
 
 // ─── Mark-price cache (avoid hammering the exchange on every poll) ──────────
 const MARK_TTL_MS = 4000;
@@ -295,6 +322,174 @@ function apiDecisions() {
   return { decisions: getRecentDecisions(100) };
 }
 
+/**
+ * Hot-reload the BOT's config from the dashboard. The bot runs as a separate
+ * process (PM2: `marodian`), so reloading this dashboard's own config copy
+ * wouldn't reach it — we signal the bot's PID (written to marodian.pid at boot)
+ * with SIGHUP, which triggers reloadConfig() inside the bot process. We also
+ * reload locally so the dashboard's own copy stays in sync.
+ */
+function apiReload() {
+  let signaled = false, pid = null, error = null;
+  try {
+    pid = Number(fs.readFileSync(BOT_PID_FILE, "utf8").trim());
+    if (pid) { process.kill(pid, "SIGHUP"); signaled = true; }
+  } catch (e) {
+    error = e.code === "ENOENT" ? "bot pidfile missing — is the bot running?" : e.message;
+  }
+  return { ok: signaled, bot: { signaled, pid, error }, dashboard: reloadConfig() };
+}
+
+/** Timestamped backup of a file (only if it exists). Returns the backup path or null. */
+function backupFile(p) {
+  if (!fs.existsSync(p)) return null;
+  const bak = `${p}.bak.${Date.now()}`;
+  fs.copyFileSync(p, bak);
+  return bak;
+}
+
+/**
+ * GET /api/config/edit — editable model. Secret .env values (shouldEncryptEnvKey)
+ * are replaced with a fixed MASK sentinel so live secrets never reach the browser.
+ * Non-secret values are returned as-is. user-config.json is returned as raw text.
+ */
+function apiConfigEdit() {
+  let userConfigRaw = "";
+  try { userConfigRaw = fs.readFileSync(USER_CONFIG_PATH, "utf8"); } catch { /* missing */ }
+  // Full documented default set (keys + _comment_* hints) so the Fields view can
+  // show every available knob, not just the keys the user has already set.
+  let userConfigExample = {};
+  try { userConfigExample = JSON.parse(fs.readFileSync(repoPath("user-config.example.json"), "utf8")); } catch { /* example missing */ }
+  const managed = new Set(TOGGLES_SPEC.map((s) => s.key));
+  const env = readEnvMap();
+  const envKeys = [];
+  for (const [key, entry] of env) {
+    if (managed.has(key)) continue; // rendered as a dedicated toggle instead
+    const secret = shouldEncryptEnvKey(key);
+    envKeys.push({ key, value: secret ? MASK : entry.value, secret });
+  }
+  const toggles = TOGGLES_SPEC.map((spec) => ({
+    ...spec,
+    state: apiToggleState(spec, env.get(spec.key)?.value),
+  }));
+  return { userConfigRaw, userConfigExample, envKeys, mask: MASK, toggles };
+}
+
+/**
+ * Map .env KEY -> { value, encrypted }. `value` is the RAW text from the file
+ * (base64 ciphertext for keys under a `# encrypted` marker; plaintext otherwise).
+ */
+function readEnvMap() {
+  const raw = fs.existsSync(ENV_PATH) ? fs.readFileSync(ENV_PATH, "utf8") : "";
+  const values = dotenv.parse(raw);
+  const encrypted = new Set();
+  let encNext = false;
+  for (const line of raw.split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t) { encNext = false; continue; }
+    if (t.toLowerCase() === "# encrypted") { encNext = true; continue; }
+    const m = t.match(/^(?:export\s+)?([A-Z_][A-Z0-9_]*)\s*=/);
+    if (m && encNext) encrypted.add(m[1]);
+    encNext = false;
+  }
+  const out = new Map();
+  for (const [k, v] of Object.entries(values)) out.set(k, { value: v, encrypted: encrypted.has(k) });
+  return out;
+}
+
+/**
+ * GET /api/config/secret?key=KEY — reveal one .env value on demand. Decrypts if
+ * the key is stored encrypted (requires the envcrypt key). Token-gated like every
+ * route. Use sparingly: the plaintext secret reaches the browser.
+ */
+function apiConfigSecret(key) {
+  if (!ENV_KEY_RE.test(key || "")) return { ok: false, error: "invalid key name" };
+  const entry = readEnvMap().get(key);
+  if (!entry) return { ok: false, error: `key not found: ${key}` };
+  let value = entry.value;
+  if (entry.encrypted) {
+    const k = getEnvcryptKey();
+    if (!k) return { ok: false, error: "value is encrypted but no envcrypt key is available" };
+    value = envryptDecrypt(value, k);
+  }
+  return { ok: true, key, value };
+}
+
+/**
+ * Apply changed KEY=value edits to .env in place, preserving order/comments and
+ * each key's existing format: a key already under a `# encrypted` marker is
+ * re-encrypted (requires the envcrypt key); otherwise stored as plaintext. New
+ * keys are appended as plaintext. Backs up .env before writing. Returns the keys
+ * written. Throws on re-encrypt-without-key or write failure.
+ */
+function applyEnvEdits(changed) {
+  const raw = fs.existsSync(ENV_PATH) ? fs.readFileSync(ENV_PATH, "utf8") : "";
+  const lines = raw.split(/\r?\n/);
+  const seen = new Map(); // KEY -> { idx, encrypted }
+  let encNext = false;
+  lines.forEach((line, i) => {
+    const trimmed = line.trim();
+    if (!trimmed) { encNext = false; return; }
+    if (trimmed.toLowerCase() === "# encrypted") { encNext = true; return; }
+    const m = trimmed.match(/^(?:export\s+)?([A-Z_][A-Z0-9_]*)\s*=/);
+    if (m) seen.set(m[1], { idx: i, encrypted: encNext });
+    encNext = false;
+  });
+
+  const key = getEnvcryptKey();
+  for (const [k, v] of Object.entries(changed)) {
+    const meta = seen.get(k);
+    let stored = String(v);
+    if (meta?.encrypted) {
+      if (!key) throw new Error(`cannot re-encrypt ${k}: no envcrypt key available`);
+      stored = envryptEncrypt(v, key);
+    }
+    if (meta) lines[meta.idx] = `${k}=${stored}`;
+    else { if (lines.length && lines[lines.length - 1] !== "") lines.push(""); lines.push(`${k}=${v}`); }
+  }
+
+  const backups = [backupFile(ENV_PATH)].filter(Boolean);
+  fs.writeFileSync(ENV_PATH, lines.join("\n").replace(/\n+$/, "") + "\n");
+  return { written: Object.keys(changed), backups };
+}
+
+/**
+ * POST /api/config/save — validate + back up + write user-config.json and/or .env,
+ * then hot-reload the bot (SIGHUP via pidfile) + the dashboard's own config.
+ * Body: { userConfigRaw?: string, envEdits?: { [KEY]: string } }. On any
+ * validation error, writes nothing and returns { ok:false, error }.
+ */
+function apiConfigSave({ userConfigRaw, envEdits } = {}) {
+  const backups = [];
+  const out = { userConfig: null, env: { written: [] } };
+
+  if (userConfigRaw != null) {
+    let parsed;
+    try { parsed = JSON.parse(userConfigRaw); }
+    catch (e) { return { ok: false, error: `user-config.json is invalid JSON: ${e.message}` }; }
+    backups.push(backupFile(USER_CONFIG_PATH));
+    fs.writeFileSync(USER_CONFIG_PATH, `${JSON.stringify(parsed, null, 2)}\n`);
+    out.userConfig = { valid: true };
+  }
+
+  if (envEdits && typeof envEdits === "object") {
+    const changed = {};
+    for (const [k, v] of Object.entries(envEdits)) {
+      if (!ENV_KEY_RE.test(k)) return { ok: false, error: `invalid env key name: "${k}"` };
+      if (v === MASK) continue; // unchanged secret
+      changed[k] = String(v);
+    }
+    if (Object.keys(changed).length) {
+      const r = applyEnvEdits(changed);
+      out.env.written = r.written;
+      backups.push(...r.backups);
+    }
+  }
+
+  const reload = apiReload(); // SIGHUP bot + local reloadConfig()
+  return { ok: true, ...out, reload, backups };
+}
+
 // ─── HTTP plumbing ──────────────────────────────────────────────────────────
 function sendJson(res, code, obj) {
   const body = JSON.stringify(obj);
@@ -324,8 +519,20 @@ async function route(req, res) {
   const url = req.url.split("?")[0];
   const q = parseQuery(req.url);
 
-  if (req.method !== "GET") return sendJson(res, 405, { error: "GET only" });
   if (!authorized(req, q)) return sendJson(res, 401, { error: "unauthorized" });
+
+  // Config editor write path. Everything else stays GET-only.
+  if (req.method === "POST" && url === "/api/config/save") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    let parsed;
+    try { parsed = body ? JSON.parse(body) : {}; }
+    catch (e) { return sendJson(res, 400, { error: `bad JSON body: ${e.message}` }); }
+    try { return sendJson(res, 200, apiConfigSave(parsed)); }
+    catch (e) { log("dashboard_error", `config save failed: ${e.message}`); return sendJson(res, 500, { error: e.message }); }
+  }
+
+  if (req.method !== "GET") return sendJson(res, 405, { error: "GET only" });
 
   try {
     // Always follow the bot's current mode (paper | live·testnet | live·mainnet).
@@ -345,6 +552,9 @@ async function route(req, res) {
       case "/api/log": return sendJson(res, 200, apiLog(q));
       case "/api/actions": return sendJson(res, 200, apiActions(q));
       case "/api/health": return sendJson(res, 200, { ok: true, ...currentModeInfo() });
+      case "/api/reload": return sendJson(res, 200, apiReload());
+      case "/api/config/edit": return sendJson(res, 200, apiConfigEdit());
+      case "/api/config/secret": return sendJson(res, 200, apiConfigSecret(q.key));
       default: return sendJson(res, 404, { error: "not found" });
     }
   } catch (e) {

@@ -347,6 +347,83 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
+  /* ─── Config editor modal ───────────────────────────────────────────── */
+  .cfg-modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex;
+    align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+  .cfg-modal[hidden] { display: none; }
+  .cfg-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-card);
+    width: min(740px, 100%); max-height: 88vh; display: flex; flex-direction: column;
+    box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  .cfg-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px;
+    border-bottom: 1px solid var(--border); font-size: 15px; color: var(--text); }
+  .cfg-err { margin: 10px 18px 0; padding: 8px 12px; background: var(--red-soft); border: 1px solid var(--red);
+    border-radius: 6px; color: var(--red); font-size: 12.5px; font-family: var(--mono); }
+  .cfg-body { padding: 14px 18px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+  .cfg-section { margin-bottom: 16px; }
+  .cfg-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .04em; }
+  .cfg-area { width: 100%; min-height: 240px; resize: vertical; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-family: var(--mono);
+    font-size: 12.5px; box-sizing: border-box; }
+  .cfg-row { display: flex; align-items: center; gap: 10px; margin: 5px 0; }
+  .cfg-k { flex: 0 0 220px; font-family: var(--mono); font-size: 12px; color: var(--muted); word-break: break-all; }
+  .cfg-v { flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 10px; font-family: var(--mono); font-size: 12.5px; box-sizing: border-box; }
+  .cfg-eye { flex: 0 0 auto; padding: 6px 9px; }
+  .cfg-toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cfg-toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .cfg-toggle .sw { position: relative; width: 38px; height: 20px; flex: 0 0 auto; }
+  .cfg-toggle .sw input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .cfg-toggle .track { position: absolute; inset: 0; background: var(--border-soft); border-radius: 20px; transition: background .15s; }
+  .cfg-toggle .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+    background: var(--text); border-radius: 50%; transition: transform .15s; }
+  .cfg-toggle .sw input:checked + .track { background: var(--blue); }
+  .cfg-toggle .sw input:checked + .track::after { transform: translateX(18px); }
+  .cfg-toggle select { background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 4px 6px; font-family: var(--mono); font-size: 12px; }
+  .cfg-toggle .cfg-tstate { font-weight: 400; color: var(--text); font-size: 11px; min-width: 54px; text-align: right; }
+  .cfg-foot { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+  .cfg-tabs { display: flex; gap: 4px; padding: 8px 18px 0; border-bottom: 1px solid var(--border); }
+  .cfg-tab { background: none; border: none; color: var(--muted); font-family: var(--mono); font-size: 12.5px;
+    padding: 8px 12px; cursor: pointer; border-bottom: 2px solid transparent; }
+  .cfg-tab.active { color: var(--text); border-bottom-color: var(--blue); }
+  .cfg-pane[hidden] { display: none; }
+  .cfg-subtabs { display: flex; gap: 4px; margin-bottom: 10px; }
+  .cfg-subtab { background: none; border: 1px solid var(--border); color: var(--muted); font-family: var(--mono);
+    font-size: 11.5px; padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+  .cfg-subtab.active { color: var(--text); border-color: var(--blue); }
+  .cfg-uc-fields { display: flex; flex-direction: column; gap: 4px; }
+  .cfg-frow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .cfg-frow input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
+  .cfg-hint { flex-basis: 100%; margin: 0 0 2px 228px; font-size: 11px; color: var(--muted); font-family: var(--mono); }
+
+  /* ─── Responsive: config modal on small screens ─────────────────────────── */
+  @media (max-width: 640px) {
+    .cfg-modal { padding: 0; align-items: flex-end; }
+    .cfg-card { width: 100%; max-height: 94vh; border-radius: 8px 8px 0 0; }
+    .cfg-head { padding: 12px 14px; font-size: 14px; }
+    .cfg-tabs { padding: 8px 14px 0; }
+    .cfg-tab { padding: 8px 10px; font-size: 12px; }
+    .cfg-body { padding: 12px 14px; }
+    .cfg-foot { padding: 11px 14px; }
+    /* stack label above value so long env keys + secret reveal never collide */
+    .cfg-row { flex-wrap: wrap; }
+    .cfg-k { flex: 1 1 100%; margin-bottom: 4px; }
+    .cfg-v { flex: 1 1 auto; min-width: 0; }
+    .cfg-frow { flex-wrap: wrap; }
+    .cfg-frow .cfg-k { flex: 1 1 100%; margin-bottom: 4px; }
+    .cfg-frow .cfg-v { flex: 1 1 100%; }
+    .cfg-hint { margin-left: 0; }
+    .cfg-toggles { grid-template-columns: 1fr; }
+    .cfg-area { min-height: 200px; font-size: 12px; }
+  }
+  @media (max-width: 380px) {
+    .cfg-head { font-size: 13px; }
+    .cfg-tab { padding: 8px 7px; font-size: 11.5px; }
+    .brand .name { font-size: 17px; }
+    .kpi.hero .val { font-size: 21px; }
+  }
 </style>
 </head>
 <body>
@@ -359,8 +436,7 @@
     </div>
     <div class="controls">
       <span class="badge paper" id="kMode" title="">—</span>
-      <span class="clock" id="clock">—</span>
-      <button class="btn" id="refreshBtn" title="Toggle auto-refresh">⏸ Pause</button>
+      <button class="btn" id="editCfgBtn" title="Edit user-config.json + .env">⚙ Config</button>
     </div>
   </div>
   <div class="kpis" id="kpis">
@@ -414,6 +490,33 @@
 
 <div class="toast" id="toast"></div>
 
+<div id="cfgModal" class="cfg-modal" hidden>
+  <div class="cfg-card">
+    <div class="cfg-head"><span>⚙ Configuration</span><button class="btn" id="cfgClose" title="Close">✕</button></div>
+    <div id="cfgErr" class="cfg-err" hidden></div>
+    <div class="cfg-tabs">
+      <button class="cfg-tab active" data-tab="uc">user-config.json</button>
+      <button class="cfg-tab" data-tab="env">.env</button>
+    </div>
+    <div class="cfg-body">
+      <div class="cfg-pane" data-pane="uc">
+        <div class="cfg-subtabs">
+          <button type="button" class="cfg-subtab active" data-ucmode="fields">Fields</button>
+          <button type="button" class="cfg-subtab" data-ucmode="json">JSON</button>
+        </div>
+        <div id="cfgUcFields" class="cfg-uc-fields"></div>
+        <textarea id="cfgUc" class="cfg-area" spellcheck="false" autocomplete="off" hidden></textarea>
+      </div>
+      <div class="cfg-pane" data-pane="env" hidden>
+        <div class="cfg-label">Quick settings <small style="text-transform:none;letter-spacing:0">⏳ = restart to apply</small></div>
+        <div id="cfgToggles" class="cfg-toggles"></div>
+        <div class="cfg-label" style="margin-top:8px">Other vars <small id="cfgEnvNote" style="text-transform:none;letter-spacing:0"></small></div>
+        <div id="cfgEnv"></div>
+      </div>
+    </div>
+    <div class="cfg-foot"><button class="btn" id="cfgSave">💾 Save &amp; reload</button></div>
+  </div>
+</div>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -443,7 +546,9 @@ async function fetchJSON(path) {
   return r.json();
 }
 
-let autoRefresh = true;
+// Save from the config modal already hot-reloads the bot (SIGHUP via /api/reload),
+// so a standalone reload button is unnecessary.
+
 let lastLogTs = null;
 let lastPositionsAt = null;   // epoch ms of last successful /api/positions fetch
 let LOG_CAP = 600;
@@ -478,7 +583,6 @@ async function pollOverview() {
     $("kOpen").textContent = a.open_positions ?? 0;
     $("kWin").textContent = d.stats && d.stats.win_rate != null ? d.stats.win_rate + "%" : "—";
     $("kRealized").textContent = money(a.closed_pnl_usd ?? (d.stats && d.stats.realized_pnl_usd));
-    $("clock").textContent = a.updated_at ? "updated " + ago(a.updated_at) + " ago" : "—";
   } catch (e) { /* transient */ }
 }
 
@@ -693,15 +797,6 @@ function startPolling() {
     run(pollLog, 3000), run(pollDecisions, 10000), run(pollActions, 10000),
   ];
 }
-function stopPolling() { for (const t of timers) clearInterval(t); timers = []; }
-
-$("refreshBtn").onclick = () => {
-  autoRefresh = !autoRefresh;
-  const b = $("refreshBtn");
-  if (autoRefresh) { b.textContent = "⏸ Pause"; b.classList.remove("off"); startPolling(); toast("Auto-refresh on"); }
-  else { b.textContent = "▶ Resume"; b.classList.add("off"); stopPolling(); toast("Auto-refresh paused"); }
-};
-
 let toastT = null;
 function toast(msg) {
   const t = $("toast"); t.textContent = msg; t.classList.add("show");
@@ -709,9 +804,9 @@ function toast(msg) {
 }
 
 // ─── Positions staleness badge ─────────────────────────────────────────────
-// A 1s ticker (NOT cleared by stopPolling) so a paused or stalled feed visibly
-// ages instead of looking frozen — making clear a price/PnL gap is lag, not a
-// wrong calculation. Normal at 2s poll = 0-2s; >4s warns, >10s = feed stalled.
+// A 1s ticker so a stalled feed visibly ages instead of looking frozen — making
+// clear a price/PnL gap is lag, not a wrong calculation. Normal at 2s poll = 0-2s;
+// >4s warns, >10s = feed stalled.
 function updatePosStale() {
   const el = $("posStale");
   if (!el) return;
@@ -724,6 +819,222 @@ updatePosStale();
 setInterval(updatePosStale, 1000);
 
 startPolling();
+// ─── Config editor (user-config.json + .env) ──────────────────────────────
+async function fetchPOST(path, body) {
+  const r = await fetch(path, { method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `${path} → ${r.status}`);
+  return j;
+}
+const cfgEl = (id) => document.getElementById(id);
+let _cfgLoaded = null;
+let _cfgToggles = {}; // env-key -> new value, only for toggles the user changed
+function _cfgErr(msg) { const e = cfgEl("cfgErr"); e.textContent = msg || ""; e.hidden = !msg; }
+
+function recordToggle(t, newVal, revert) {
+  if (t.danger && String(newVal) === String(t.danger)) {
+    const msg = t.key === "TESTNET"
+      ? "Switch TESTNET off → MAINNET (real funds / real network). Needs restart. Continue?"
+      : t.key === "TRADE_MODE"
+      ? "Switch to LIVE trading (real orders). Needs restart. Continue?"
+      : `Set ${t.key}=${newVal}? Needs restart. Continue?`;
+    if (!window.confirm(msg)) { revert(); return; }
+  }
+  _cfgToggles[t.key] = newVal;
+}
+
+function renderToggles(toggles) {
+  const box = cfgEl("cfgToggles"); box.replaceChildren();
+  for (const t of toggles) {
+    const lab = document.createElement("label"); lab.className = "cfg-toggle";
+    const name = document.createElement("span");
+    name.textContent = t.label + (t.cold ? " ⏳" : "");
+    if (t.cold) name.title = "Requires restart to take effect";
+    lab.append(name);
+    if (t.kind === "select") {
+      const sel = document.createElement("select");
+      for (const opt of t.options) {
+        const o = document.createElement("option"); o.value = opt; o.textContent = opt;
+        if (opt === t.state) o.selected = true; sel.append(o);
+      }
+      sel.addEventListener("change", () => recordToggle(t, sel.value, () => { sel.value = t.state; }));
+      lab.append(sel);
+    } else {
+      const onVal = t.kind === "bool" ? "true" : t.on;
+      const offVal = t.kind === "bool" ? "false" : t.off;
+      const sw = document.createElement("span"); sw.className = "sw";
+      const inp = document.createElement("input"); inp.type = "checkbox"; inp.checked = !!t.state;
+      const track = document.createElement("span"); track.className = "track";
+      const curText = () => inp.checked ? (t.kind === "bool" ? "on" : t.on) : (t.kind === "bool" ? "off" : t.off);
+      const stateEl = document.createElement("b"); stateEl.className = "cfg-tstate"; stateEl.textContent = curText();
+      inp.addEventListener("change", () => {
+        const nv = inp.checked ? onVal : offVal;
+        recordToggle(t, nv, () => { inp.checked = !inp.checked; });
+        stateEl.textContent = curText();
+      });
+      sw.append(inp, track); lab.append(sw, stateEl);
+    }
+    box.append(lab);
+  }
+}
+// ── user-config.json: Fields / JSON modes ─────────────────────────────────
+// Fields mode renders each top-level key as a typed input (like the .env tab);
+// JSON mode is the raw-textarea escape hatch. Fields↔JSON sync through #cfgUc.
+let _cfgUcMode = "fields"; // "fields" | "json"
+function _cfgUcObj() { try { return JSON.parse(cfgEl("cfgUc").value || "{}") || {}; } catch { return null; } }
+function showUcMode(name) {
+  _cfgUcMode = name;
+  document.querySelectorAll(".cfg-subtab").forEach((b) => b.classList.toggle("active", b.dataset.ucmode === name));
+  cfgEl("cfgUcFields").hidden = name !== "fields";
+  cfgEl("cfgUc").hidden = name !== "json";
+}
+// Keys hidden from the Fields view — managed as .env Quick-Settings toggles
+// (exchange/testnet/bybit acct/trade-mode), internal, or not user-facing.
+// Values stay in the file (visible in JSON mode); just not rendered as inputs.
+const UC_HIDDEN = new Set([
+  "dryRun", "exchange", "quoteAsset", "testnet", "binanceTestnet", "bybitAccountType",
+  "maxRiskBalancePct", "positionSizePct", "maxAdverseFundingPct", "evolveMinVolume",
+  "minOpenInterestUsd", "maxAbsFundingRate", "requireTrend", "managementIntervalMin",
+  "screeningIntervalMin", "screeningModel", "managementModel", "generalModel",
+  "darwinEnabled", "darwinRecalcEvery", "darwinMinSamples", "dashboardHost", "dashboardPort",
+]);
+function renderUcFields(obj) {
+  const box = cfgEl("cfgUcFields"); box.replaceChildren();
+  if (obj["_comment"]) {
+    const g = document.createElement("div"); g.className = "cfg-hint"; g.style.marginLeft = "0";
+    g.textContent = String(obj["_comment"]); box.append(g);
+  }
+  for (const [k, v] of Object.entries(obj)) {
+    if (k === "_comment" || k.startsWith("_comment_")) continue;
+    if (UC_HIDDEN.has(k)) continue;
+    const frow = document.createElement("div"); frow.className = "cfg-frow";
+    const lbl = document.createElement("label"); lbl.className = "cfg-k"; lbl.textContent = k; frow.append(lbl);
+    const inp = document.createElement("input"); inp.className = "cfg-v"; inp.dataset.key = k;
+    inp.autocomplete = "off"; inp.spellcheck = false;
+    if (typeof v === "boolean") { inp.type = "checkbox"; inp.checked = v; inp.dataset.kind = "bool"; }
+    else if (typeof v === "number") { inp.type = "number"; inp.step = "any"; inp.value = v; inp.dataset.kind = "number"; }
+    else if (v === null || Array.isArray(v) || (typeof v === "object")) { inp.type = "text"; inp.value = JSON.stringify(v); inp.dataset.kind = "json"; }
+    else { inp.type = "text"; inp.value = v ?? ""; inp.dataset.kind = "string"; }
+    frow.append(inp);
+    const hint = obj["_comment_" + k];
+    if (hint) { const h = document.createElement("div"); h.className = "cfg-hint"; h.textContent = String(hint); frow.append(h); }
+    box.append(frow);
+  }
+}
+// Write current field values back into the textarea JSON.
+function syncUcFieldsToObj() {
+  const obj = _cfgUcObj();
+  if (!obj) return; // malformed textarea — leave it as the source of truth
+  for (const inp of cfgEl("cfgUcFields").querySelectorAll(".cfg-v")) {
+    const k = inp.dataset.key;
+    if (inp.dataset.kind === "bool") obj[k] = inp.checked;
+    else if (inp.dataset.kind === "number") obj[k] = inp.value === "" ? null : Number(inp.value);
+    else if (inp.dataset.kind === "json") { try { obj[k] = JSON.parse(inp.value); } catch { obj[k] = inp.value; } }
+    else obj[k] = inp.value;
+  }
+  cfgEl("cfgUc").value = JSON.stringify(obj, null, 2) + "\n";
+}
+// Load raw text → textarea, then show Fields if it parses, else JSON.
+// `defaults` (parsed user-config.example.json) is layered UNDER the live values
+// so every documented field + its _comment_* hint is visible, not just set keys.
+function setUcFromText(text, defaults) {
+  let obj;
+  try { obj = JSON.parse(text || "{}") || {}; } catch { obj = null; }
+  if (obj && defaults && typeof defaults === "object") obj = { ...defaults, ...obj };
+  if (obj) {
+    cfgEl("cfgUc").value = JSON.stringify(obj, null, 2) + "\n";
+    renderUcFields(obj); showUcMode("fields");
+  } else {
+    cfgEl("cfgUc").value = text; // invalid JSON — raw mode so the user can fix it
+    showUcMode("json");
+  }
+}
+// User clicked a Fields/JSON subtab.
+function cfgUcMode(name) {
+  if (name === _cfgUcMode) return;
+  if (_cfgUcMode === "fields") syncUcFieldsToObj();
+  if (name === "fields") { const o = _cfgUcObj(); if (!o) return; renderUcFields(o); }
+  showUcMode(name);
+}
+
+async function openCfgModal() {
+  cfgEl("cfgModal").hidden = false;
+  cfgShowTab("uc");
+  _cfgToggles = {};
+  _cfgErr("");
+  cfgEl("cfgUc").value = "Loading…";
+  cfgEl("cfgUcFields").replaceChildren();
+  cfgEl("cfgEnv").replaceChildren();
+  const saveBtn = cfgEl("cfgSave"); saveBtn.disabled = false; saveBtn.textContent = "💾 Save & reload";
+  try {
+    const d = await fetchJSON("/api/config/edit");
+    _cfgLoaded = d;
+    cfgEl("cfgUc").value = d.userConfigRaw || "{}";
+    setUcFromText(d.userConfigRaw || "{}", d.userConfigExample);
+    const hasSecret = d.envKeys.some((k) => k.secret);
+    cfgEl("cfgEnvNote").textContent = hasSecret ? "(🔒 secrets masked — type a new value to replace)" : "";
+    const frag = document.createDocumentFragment();
+    for (const k of d.envKeys) {
+      const row = document.createElement("div"); row.className = "cfg-row";
+      const lbl = document.createElement("label"); lbl.className = "cfg-k";
+      lbl.textContent = k.key + (k.secret ? " 🔒" : "");
+      const inp = document.createElement("input");
+      inp.className = "cfg-v";
+      inp.dataset.key = k.key;
+      inp.type = k.secret ? "password" : "text";
+      inp.value = k.value; inp.spellcheck = false; inp.autocomplete = "off";
+      row.append(lbl, inp);
+      if (k.secret) {
+        const eye = document.createElement("button");
+        eye.type = "button"; eye.className = "btn cfg-eye"; eye.textContent = "👁";
+        eye.title = "Reveal value (fetches plaintext)";
+        eye.addEventListener("click", async () => {
+          if (inp.type === "text") { inp.type = "password"; eye.textContent = "👁"; return; }
+          try {
+            const r = await fetchJSON("/api/config/secret?key=" + encodeURIComponent(k.key));
+            if (!r.ok) throw new Error(r.error || "reveal failed");
+            inp.value = r.value; inp.type = "text"; eye.textContent = "🙈";
+            // baseline the real value so an untouched reveal isn't written back on save
+            const ek = _cfgLoaded?.envKeys.find((x) => x.key === k.key);
+            if (ek) ek.value = r.value;
+          } catch (e) { _cfgErr(e.message); }
+        });
+        row.append(eye);
+      }
+      frag.appendChild(row);
+    }
+    cfgEl("cfgEnv").appendChild(frag);
+    renderToggles(d.toggles);
+  } catch (e) { _cfgErr(e.message); }
+}
+async function saveCfgModal() {
+  const envEdits = { ..._cfgToggles };
+  document.querySelectorAll(".cfg-v").forEach((inp) => {
+    const loaded = _cfgLoaded?.envKeys.find((k) => k.key === inp.dataset.key);
+    if (loaded && inp.value !== loaded.value) envEdits[inp.dataset.key] = inp.value;
+  });
+  const btn = cfgEl("cfgSave"); const orig = "💾 Save & reload";
+  btn.disabled = true; btn.textContent = "Saving…"; _cfgErr("");
+  try {
+    if (_cfgUcMode === "fields") syncUcFieldsToObj();
+    await fetchPOST("/api/config/save", { userConfigRaw: cfgEl("cfgUc").value, envEdits });
+    btn.textContent = "✓ Saved — reloaded";
+    setTimeout(() => { cfgEl("cfgModal").hidden = true; btn.textContent = orig; btn.disabled = false; if (typeof pollOverview === "function") pollOverview(); }, 1000);
+  } catch (e) { _cfgErr(e.message); btn.textContent = orig; btn.disabled = false; }
+}
+function cfgShowTab(name) {
+  document.querySelectorAll(".cfg-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll(".cfg-pane").forEach((p) => { p.hidden = p.dataset.pane !== name; });
+}
+document.querySelectorAll(".cfg-tab").forEach((b) => b.addEventListener("click", () => cfgShowTab(b.dataset.tab)));
+document.querySelectorAll(".cfg-subtab").forEach((b) => b.addEventListener("click", () => cfgUcMode(b.dataset.ucmode)));
+cfgEl("editCfgBtn")?.addEventListener("click", openCfgModal);
+cfgEl("cfgClose")?.addEventListener("click", () => { cfgEl("cfgModal").hidden = true; });
+cfgEl("cfgSave")?.addEventListener("click", saveCfgModal);
+cfgEl("cfgModal")?.addEventListener("click", (e) => { if (e.target.id === "cfgModal") cfgEl("cfgModal").hidden = true; });
+
 </script>
 </body>
 </html>

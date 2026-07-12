@@ -18,3 +18,9 @@ symbol-memory.json
 docs
 
 data/
+
+# Runtime pidfile (dashboard → bot SIGHUP hot-reload)
+marodian.pid
+
+.env.bak.*
+user-config.json.*

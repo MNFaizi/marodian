@@ -21,7 +21,8 @@ import { getWalletBalances } from "./tools/wallet.js";
 import { getMyPositions } from "./tools/positions.js";
 import * as exchange from "./tools/exchange.js";
 import { getTopCandidates } from "./tools/screening.js";
-import { config } from "./src/core/config.js";
+import fs from "node:fs";
+import { config, reloadConfig, repoPath } from "./src/core/config.js";
 import { log } from "./src/core/logger.js";
 import {
     getStateSummary,
@@ -614,6 +615,15 @@ async function startRepl() {
                 console.log(await runScreeningCycle());
             } else if (input === "/manage") {
                 console.log(await runManagementCycle());
+            } else if (input === "/reload") {
+                const r = reloadConfig();
+                console.log(
+                    r.ok
+                        ? r.changed.length
+                            ? `Reloaded: ${r.changed.join(", ")}`
+                            : "Reloaded (no hot fields changed)"
+                        : `Reload failed: ${r.reason}`,
+                );
             } else {
                 const reply = await handleUserText(input, sessionHistory);
                 sessionHistory.push(
@@ -629,6 +639,15 @@ async function startRepl() {
         rl.prompt();
     });
     rl.on("close", () => shutdown());
+}
+
+// ─── PID file (lets the dashboard signal this process to hot-reload config) ─
+const PID_FILE = repoPath("marodian.pid");
+function writePidFile() {
+  try { fs.writeFileSync(PID_FILE, String(process.pid)); } catch { /* best-effort */ }
+}
+function removePidFile() {
+  try { fs.unlinkSync(PID_FILE); } catch { /* already gone */ }
 }
 
 // ─── Boot / shutdown ────────────────────────────────────────────────────────
@@ -664,6 +683,7 @@ async function boot() {
     );
 
     startCronJobs();
+    writePidFile();
     if (isTelegramEnabled()) startPolling(telegramHandler);
     else log("boot", "Telegram disabled (no token/chat id)");
 
@@ -676,6 +696,7 @@ async function boot() {
 
 async function shutdown() {
     log("boot", "Shutting down...");
+    removePidFile();
     stopCronJobs();
     stopPolling();
     setTimeout(() => process.exit(0), 500);
@@ -683,6 +704,21 @@ async function shutdown() {
 
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
+
+// Hot-reload .env + user-config.json without restart (Tier 1). Debounced so a
+// burst of signals (or an editor's atomic save) applies once. Cold sections
+// (tradeMode/exchange/keys/schedule) still require a restart — see config.js.
+let _reloadTimer = null;
+for (const sig of ["SIGHUP", "SIGUSR1"]) {
+    process.on(sig, () => {
+        clearTimeout(_reloadTimer);
+        _reloadTimer = setTimeout(() => {
+            const r = reloadConfig();
+            if (r.ok) log("config", `Hot-reload: ${r.changed.length ? r.changed.join(", ") : "no hot fields changed"}`);
+            else log("warn", `Hot-reload failed: ${r.reason}`);
+        }, 300);
+    });
+}
 
 // Run only when executed directly (not when imported by cli.js). Resolve argv to
 // an absolute path so it matches under PM2 / npm / direct node invocation.
