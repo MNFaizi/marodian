@@ -348,28 +348,28 @@ export function setLastBriefingDate() {
 }
 
 /**
- * Reconcile local state with actual exchange positions.
- * Marks locally-open positions as closed if they're missing from the exchange
- * (with a grace period for just-opened positions).
+ * Reconcile local state with actual exchange positions. Detects locally-open
+ * positions that have VANISHED from the exchange (server-side SL/TP filled,
+ * liquidation, or manual close while we weren't watching) and returns them.
+ *
+ * Does NOT mark them closed — the caller (pollExits) reconciles realized PnL +
+ * close reason from the exchange and records the close, so a server-side fill
+ * gets the same performance/lesson/cooldown bookkeeping as a client-side exit
+ * instead of a null-PnL generic auto-close.
  */
 const SYNC_GRACE_MS = 5 * 60_000;
 
 export function syncOpenPositions(activeSymbols) {
   const state = load();
   const activeSet = new Set(activeSymbols.map(normalizeSymbol));
-  let changed = false;
+  const vanished = [];
 
   for (const sym in state.positions) {
     const pos = state.positions[sym];
     if (pos.closed || activeSet.has(sym)) continue;
     const openedAt = pos.deployed_at ? new Date(pos.deployed_at).getTime() : 0;
     if (Date.now() - openedAt < SYNC_GRACE_MS) continue; // not indexed yet
-    pos.closed = true;
-    pos.closed_at = new Date().toISOString();
-    pos.close_reason = "Auto-closed (missing from exchange)";
-    pushEvent(state, { action: "sync_close", symbol: sym, reason: pos.close_reason });
-    changed = true;
-    log("state", `Position ${sym} auto-closed (missing from exchange)`);
+    vanished.push({ ...pos, symbol: sym });
   }
-  if (changed) save(state);
+  return vanished;
 }

@@ -19,6 +19,7 @@ import { agentLoop } from "./src/agent/agent.js";
 import { executeTool, registerCronRestarter } from "./tools/executor.js";
 import { getWalletBalances } from "./tools/wallet.js";
 import { getMyPositions } from "./tools/positions.js";
+import * as exchange from "./tools/exchange.js";
 import { getTopCandidates } from "./tools/screening.js";
 import { config } from "./src/core/config.js";
 import { log } from "./src/core/logger.js";
@@ -30,6 +31,7 @@ import {
     updatePnlAndCheckExits,
     registerExitSignal,
     syncOpenPositions,
+    recordClose,
 } from "./src/core/state.js";
 import {
     getLessonsForPrompt,
@@ -223,7 +225,12 @@ async function pollExits() {
         }));
         if (!positions?.length) return;
 
-        syncOpenPositions(positions.map((p) => p.symbol));
+        const vanished = syncOpenPositions(positions.map((p) => p.symbol));
+        // A locally-tracked position vanished from the exchange → a server-side
+        // SL/TP (or liquidation) filled while we weren't watching. Reconcile it
+        // with realized PnL + attribution BEFORE the exit loop (vanished symbols
+        // aren't in `positions`, so there's no double-processing).
+        if (vanished.length) await handleServerSideFills(vanished);
 
         for (const pos of positions) {
             const tracked = getTrackedPosition(pos.symbol);
@@ -284,71 +291,174 @@ async function pollExits() {
                     res?.pnl_usd != null ? res.pnl_usd : pos.unrealized_pnl_usd;
                 const realizedPct =
                     res?.pnl_pct != null ? res.pnl_pct : pos.pnl_pct;
-                recordPerformance({
-                    symbol: pos.symbol,
-                    side: pos.side,
-                    leverage: pos.leverage,
-                    pnl_pct: realizedPct,
-                    pnl_usd: realizedUsd,
-                    hold_minutes: ageMin,
-                    close_reason: exit.action,
-                    funding_paid_usd: res?.funding_fee_usd ?? null,
-                    signal_snapshot: tracked?.signal_snapshot || null,
-                });
-                recordSymbolClose({
-                    symbol: pos.symbol,
-                    pnl_pct: realizedPct,
-                    reason: exit.action,
-                });
-                appendDecision({
-                    type: "close",
-                    actor: "POLLER",
-                    symbol: pos.symbol,
-                    summary: `${exit.action} ${pos.symbol}`,
-                    reason: exit.reason,
-                    metrics: { pnl_pct: realizedPct, pnl_usd: realizedUsd },
-                });
-
-                // ── Continuous learning ──
-                try {
-                    const win = realizedUsd >= 0;
-                    const snap = tracked?.signal_snapshot || {};
-                    addLesson({
-                        text: `${win ? "Win" : "Loss"}: ${pos.symbol} ${pos.side} ${pos.leverage}x → ${exit.action} @ ${realizedPct}% ($${realizedUsd}) after ${ageMin ?? "?"}m | score ${snap.signal_score ?? "?"} trend ${snap.trend_dir ?? "?"} funding ${snap.funding_rate ?? "?"} RSI ${snap.rsi_14 ?? "?"}`,
-                        tags: ["MANAGER", win ? "WIN" : "LOSS"],
-                    });
-                } catch (e) {
-                    log("warn", `auto-lesson failed: ${e.message}`);
-                }
-
-                // Evolve screening thresholds (+ Darwinian weights) every N closes.
-                try {
-                    const hist = getPerformanceHistory({
-                        limit: 500,
-                    }).performance;
-                    const everyN = Math.max(1, config.darwin?.recalcEvery ?? 5);
-                    if (hist.length >= 5 && hist.length % everyN === 0) {
-                        const evo = evolveThresholds();
-                        if (config.darwin?.enabled) {
-                            const { recomputeWeights } =
-                                await import("./src/strategy/signal-weights.js");
-                            recomputeWeights(hist);
-                        }
-                        if (evo?.success)
-                            log(
-                                "lessons",
-                                `Auto-evolved after ${hist.length} closes: ${(evo.changes || []).map((c) => c.key).join(", ") || "no change"}`,
-                            );
-                    }
-                } catch (e) {
-                    log("warn", `auto-evolve skipped: ${e.message}`);
-                }
+                await finalizeClose(
+                    {
+                        symbol: pos.symbol,
+                        side: pos.side,
+                        leverage: pos.leverage,
+                        deployed_at: tracked?.deployed_at,
+                        signal_snapshot: tracked?.signal_snapshot || null,
+                    },
+                    {
+                        realizedUsd,
+                        realizedPct,
+                        closeReason: exit.action,
+                        reason: exit.reason,
+                        actor: "POLLER",
+                        lessonTag: "MANAGER",
+                        fundingUsd: res?.funding_fee_usd ?? null,
+                    },
+                );
             }
         }
     } catch (e) {
         log("error", `pollExits failed: ${e.message}`);
     } finally {
         _pollBusy = false;
+    }
+}
+
+// ─── Post-close bookkeeping (shared by client-side exits + server-side fills) ─
+async function finalizeClose(
+    rec,
+    { realizedUsd, realizedPct, closeReason, reason, actor, lessonTag, fundingUsd },
+) {
+    recordPerformance({
+        symbol: rec.symbol,
+        side: rec.side,
+        leverage: rec.leverage,
+        pnl_pct: realizedPct,
+        pnl_usd: realizedUsd,
+        hold_minutes: ageMinutes(rec),
+        close_reason: closeReason,
+        funding_paid_usd: fundingUsd ?? null,
+        signal_snapshot: rec.signal_snapshot || null,
+    });
+    recordSymbolClose({ symbol: rec.symbol, pnl_pct: realizedPct, reason: closeReason });
+    appendDecision({
+        type: "close",
+        actor,
+        symbol: rec.symbol,
+        summary: `${closeReason} ${rec.symbol}`,
+        reason: reason || closeReason,
+        metrics: { pnl_pct: realizedPct, pnl_usd: realizedUsd },
+    });
+
+    const pctTxt = realizedPct ?? "?";
+    const usdTxt = realizedUsd ?? "?";
+    try {
+        const win = (realizedUsd ?? 0) >= 0;
+        const snap = rec.signal_snapshot || {};
+        addLesson({
+            text: `${win ? "Win" : "Loss"}: ${rec.symbol} ${rec.side} ${rec.leverage}x → ${closeReason} @ ${pctTxt}% ($${usdTxt}) after ${ageMinutes(rec) ?? "?"}m | score ${snap.signal_score ?? "?"} trend ${snap.trend_dir ?? "?"} funding ${snap.funding_rate ?? "?"} RSI ${snap.rsi_14 ?? "?"}`,
+            tags: [lessonTag, win ? "WIN" : "LOSS"],
+        });
+    } catch (e) {
+        log("warn", `auto-lesson failed: ${e.message}`);
+    }
+
+    // Evolve screening thresholds (+ Darwinian weights) every N closes.
+    try {
+        const hist = getPerformanceHistory({ limit: 500 }).performance;
+        const everyN = Math.max(1, config.darwin?.recalcEvery ?? 5);
+        if (hist.length >= 5 && hist.length % everyN === 0) {
+            const evo = evolveThresholds();
+            if (config.darwin?.enabled) {
+                const { recomputeWeights } = await import("./src/strategy/signal-weights.js");
+                recomputeWeights(hist);
+            }
+            if (evo?.success)
+                log("lessons", `Auto-evolved after ${hist.length} closes: ${(evo.changes || []).map((c) => c.key).join(", ") || "no change"}`);
+        }
+    } catch (e) {
+        log("warn", `auto-evolve skipped: ${e.message}`);
+    }
+}
+
+/**
+ * Attribute a vanished position's fill by comparing the realized exit price
+ * against the resting SL/TP we stored at open. Returns STOP_LOSS / TAKE_PROFIT
+ * / SERVER_SIDE (manual close or liquidation — indistinguishable from here).
+ */
+export function attributeServerSideClose(pos, exitPrice) {
+    const exit = Number(exitPrice);
+    if (!exit || exit <= 0) return "SERVER_SIDE";
+    const tol = 0.005; // 0.5% — a market fill slips past the trigger price
+    const sl = Number(pos.stop_loss_price);
+    const tp = Number(pos.take_profit_price);
+    if (sl > 0 && Math.abs(exit - sl) / sl <= tol) return "STOP_LOSS";
+    if (tp > 0 && Math.abs(exit - tp) / tp <= tol) return "TAKE_PROFIT";
+    return "SERVER_SIDE";
+}
+
+/**
+ * A position vanished from the exchange → a server-side SL/TP (or liquidation)
+ * filled. Fetch the realized close row, attribute it, and run the SAME
+ * bookkeeping as a client-side exit so performance / win-rate / cooldown /
+ * lessons stay accurate. Always records the close (null PnL if the row can't be
+ * found — e.g. Binance, which has no per-close endpoint, or the row still
+ * indexing). Bybit's closed-pnl lags the fill, so we retry briefly.
+ */
+async function handleServerSideFills(vanished) {
+    for (const v of vanished) {
+        const sym = v.symbol;
+        let realizedUsd = null;
+        let realizedPct = null;
+        let fundingUsd = null;
+        let closeReason = "SERVER_SIDE";
+
+        if (config.tradeMode !== "paper") {
+            // The position was open since deployed_at; any close row after that
+            // belongs to it (one-way, one position per symbol). Newest first.
+            const sinceMs = v.deployed_at
+                ? new Date(v.deployed_at).getTime() - 1000
+                : Date.now() - 7 * 86_400_000;
+            let match = null;
+            for (let attempt = 0; attempt < 3 && !match; attempt++) {
+                try {
+                    const { list } = await exchange.getClosedPnl({ symbol: sym, limit: 10, sinceMs });
+                    const trades = (list || []).filter((r) => !r.execType || r.execType === "Trade");
+                    match = trades[0] || null;
+                } catch (e) {
+                    log("warn", `server-side fill: getClosedPnl attempt ${attempt + 1}/3 for ${sym} failed: ${e.message}`);
+                }
+                if (!match && attempt < 2) await new Promise((r) => setTimeout(r, 2500));
+            }
+            if (match) {
+                realizedUsd = match.closed_pnl_net ?? null;
+                fundingUsd = match.fund_fee != null ? Math.round(Number(match.fund_fee) * 100) / 100 : null;
+                // ponytail: margin approximated as notional/leverage (excludes fees /
+                // partial fills) — close enough for % bookkeeping; upgrade by storing
+                // actual margin on the tracked record if pnl_pct precision matters.
+                const margin = v.leverage > 0 && v.notional_usd ? v.notional_usd / v.leverage : 0;
+                realizedPct = margin > 0 && realizedUsd != null ? (realizedUsd / margin) * 100 : null;
+                closeReason = attributeServerSideClose(v, match.avg_exit_price);
+            }
+        }
+
+        const roundedUsd = realizedUsd != null ? Math.round(realizedUsd * 100) / 100 : null;
+        const roundedPct = realizedPct != null ? Math.round(realizedPct * 100) / 100 : null;
+
+        recordClose(sym, closeReason, roundedUsd);
+        await finalizeClose(
+            {
+                symbol: sym,
+                side: v.side,
+                leverage: v.leverage,
+                deployed_at: v.deployed_at,
+                signal_snapshot: v.signal_snapshot || null,
+            },
+            {
+                realizedUsd: roundedUsd,
+                realizedPct: roundedPct,
+                closeReason,
+                reason: `Server-side fill (${closeReason})`,
+                actor: "EXCHANGE",
+                lessonTag: "EXCHANGE",
+                fundingUsd,
+            },
+        );
+        log("manage", `Server-side fill ${sym}: ${closeReason} pnl=$${roundedUsd} (${roundedPct}%)`);
     }
 }
 
