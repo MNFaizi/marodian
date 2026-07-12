@@ -230,20 +230,17 @@ async function apiPositions() {
   const bySym = new Map(tracked.map((t) => [t.symbol, t]));
   const positions = (marked.positions || []).map((p) => {
     const t = bySym.get(p.symbol) || {};
-    // Live peak: ratchet the DISPLAYED peak up with the current PnL between
-    // management cycles so the column visibly tracks price. Display-only —
-    // state.json's tick-confirmed peak_pnl_pct is what the bot trades on and
-    // is left untouched here.
-    const peakCandidates = [t.peak_pnl_pct, p.pnl_pct]
-      .filter((v) => v != null && Number.isFinite(v))
-      .map(Number);
     return {
       ...p,
       // SL/TP: prefer the live resting orders on the exchange; fall back to the
       // tracked values (covers paper mode, where marked positions carry none).
       stop_loss_price: p.stop_loss_price ?? t.stop_loss_price ?? null,
       take_profit_price: p.take_profit_price ?? t.take_profit_price ?? null,
-      peak_pnl_pct: peakCandidates.length ? round2(Math.max(...peakCandidates)) : null,
+      // Peak = tick-confirmed high-water mark from state.json only. Do NOT fold
+      // in the live pnl_pct: that recomputes every render as max(peak, pnl) and,
+      // since peak_pnl_pct only persists after confirmTicks, the column would
+      // track price back DOWN between confirmations instead of holding the peak.
+      peak_pnl_pct: t.peak_pnl_pct != null ? round2(t.peak_pnl_pct) : null,
       trailing_active: t.trailing_active ?? false,
       instruction: t.instruction || null,
       deployed_at: t.deployed_at || null,
