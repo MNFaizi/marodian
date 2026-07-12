@@ -9,7 +9,7 @@
  */
 
 import fs from "fs";
-import { REPO_ROOT, repoPath } from "./repo-root.js";
+import { REPO_ROOT, repoPath } from "../../repo-root.js";
 
 export { REPO_ROOT, repoPath };
 

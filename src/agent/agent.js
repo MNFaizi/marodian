@@ -1,8 +1,8 @@
 import OpenAI from "openai";
 import { jsonrepair } from "jsonrepair";
 import { buildSystemPrompt } from "./prompt.js";
-import { executeTool } from "./tools/executor.js";
-import { tools } from "./tools/definitions.js";
+import { executeTool } from "../../tools/executor.js";
+import { tools } from "../../tools/definitions.js";
 
 const MANAGER_TOOLS  = new Set(["close_position", "set_leverage", "place_take_profit", "place_stop_loss", "cancel_order", "get_position_pnl", "get_positions", "get_open_orders", "get_balance", "get_funding_rate"]);
 const SCREENER_TOOLS = new Set(["open_position", "set_leverage", "place_take_profit", "place_stop_loss", "get_top_candidates", "get_symbol_detail", "get_funding_rate", "get_open_interest", "get_mark_price", "get_symbol_memory", "get_balance", "get_positions"]);
@@ -73,13 +73,13 @@ function getToolsForRole(agentType, goal = "") {
   if (matched.size === 0) return tools.filter(t => !GENERAL_INTENT_ONLY_TOOLS.has(t.function.name));
   return tools.filter(t => matched.has(t.function.name));
 }
-import { getWalletBalances } from "./tools/wallet.js";
-import { getMyPositions } from "./tools/positions.js";
-import { log } from "./logger.js";
-import { config } from "./config.js";
-import { getStateSummary } from "./state.js";
-import { getLessonsForPrompt, getPerformanceSummary } from "./lessons.js";
-import { getDecisionSummary } from "./decision-log.js";
+import { getWalletBalances } from "../../tools/wallet.js";
+import { getMyPositions } from "../../tools/positions.js";
+import { log } from "../core/logger.js";
+import { config } from "../core/config.js";
+import { getStateSummary } from "../core/state.js";
+import { getLessonsForPrompt, getPerformanceSummary } from "../strategy/lessons.js";
+import { getDecisionSummary } from "../memory/decision-log.js";
 
 // Supports OpenRouter (default) or any OpenAI-compatible local server (e.g. LM Studio)
 // To use LM Studio: set LLM_BASE_URL=http://localhost:1234/v1 and LLM_API_KEY=lm-studio in .env
@@ -157,8 +157,8 @@ export async function agentLoop(goal, maxSteps = config.llm.maxSteps, sessionHis
   let weightsSummary = null;
   if (agentType === "SCREENER") {
     try {
-      const { getWeightsSummary } = await import("./signal-weights.js");
-      const { config } = await import("./config.js");
+      const { getWeightsSummary } = await import("../strategy/signal-weights.js");
+      const { config } = await import("../core/config.js");
       if (config.darwin?.enabled) weightsSummary = getWeightsSummary();
     } catch { /* signal-weights not critical */ }
   }

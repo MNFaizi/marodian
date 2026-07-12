@@ -7,7 +7,7 @@
  *                    perfSummary, weightsSummary, decisionSummary)
  */
 
-import { config } from "./config.js";
+import { config } from "../core/config.js";
 
 function fmtState(portfolio, positions, stateSummary, perfSummary) {
   const open = positions?.positions?.length ? positions.positions : [];

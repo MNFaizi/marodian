@@ -10,7 +10,7 @@
  * objects); the Bybit adapter does the translation.
  */
 
-import { config } from "../config.js";
+import { config } from "../src/core/config.js";
 import * as binance from "./exchanges/binance.js";
 import * as bybit from "./exchanges/bybit.js";
 

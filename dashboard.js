@@ -18,18 +18,18 @@
  * which mode is really running (virtual vs real money).
  */
 
-import "./envcrypt.js";
+import "./src/core/envcrypt.js";
 import dotenv from "dotenv";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { config, repoPath } from "./config.js";
-import { log } from "./logger.js";
-import { getAccount, getBalanceView, getOpenPositionsMarked, isPaperMode } from "./paper-trading.js";
-import { getStateSummary, getTrackedPositions } from "./state.js";
-import { getRecentDecisions } from "./decision-log.js";
-import { getPerformanceHistory } from "./lessons.js";
+import { config, repoPath } from "./src/core/config.js";
+import { log } from "./src/core/logger.js";
+import { getAccount, getBalanceView, getOpenPositionsMarked, isPaperMode } from "./src/trading/paper-trading.js";
+import { getStateSummary, getTrackedPositions } from "./src/core/state.js";
+import { getRecentDecisions } from "./src/memory/decision-log.js";
+import { getPerformanceHistory } from "./src/strategy/lessons.js";
 
 const HTML_FILE = repoPath("dashboard.html");
 const LOG_DIR = repoPath("logs");

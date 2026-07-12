@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { repoPath } from "./repo-root.js";
+import { repoPath } from "../../repo-root.js";
 
 const LOG_DIR = repoPath("logs");
 const LOG_LEVEL = process.env.LOG_LEVEL || "info";

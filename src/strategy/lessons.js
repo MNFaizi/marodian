@@ -11,9 +11,9 @@
  */
 
 import fs from "fs";
-import { log } from "./logger.js";
-import { repoPath } from "./repo-root.js";
-import { config, reloadScreeningThresholds } from "./config.js";
+import { log } from "../core/logger.js";
+import { repoPath } from "../../repo-root.js";
+import { config, reloadScreeningThresholds } from "../core/config.js";
 
 const FILE = repoPath("lessons.json");
 const MAX_LESSONS = 60;

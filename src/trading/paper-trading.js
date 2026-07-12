@@ -10,10 +10,10 @@
  */
 
 import fs from "fs";
-import { log } from "./logger.js";
-import { repoPath } from "./repo-root.js";
-import { config } from "./config.js";
-import * as exchange from "./tools/exchange.js";
+import { log } from "../core/logger.js";
+import { repoPath } from "../../repo-root.js";
+import { config } from "../core/config.js";
+import * as exchange from "../../tools/exchange.js";
 
 const FILE = repoPath("paper-account.json");
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;

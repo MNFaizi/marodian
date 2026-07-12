@@ -8,16 +8,16 @@
 import { parseArgs } from "util";
 import { spawn } from "child_process";
 import { repoPath } from "./repo-root.js";
-import "./envcrypt.js";
+import "./src/core/envcrypt.js";
 
 import { getWalletBalances } from "./tools/wallet.js";
 import { getMyPositions, getPositionPnl, getOpenOrders } from "./tools/positions.js";
 import { getTopCandidates, getSymbolDetail } from "./tools/screening.js";
 import { getFundingRate, getOpenInterest, getMarkPrice } from "./tools/market.js";
 import { openPosition, closePosition, setLeverage } from "./tools/trading.js";
-import { listLessons, addLesson, evolveThresholds, getPerformanceHistory } from "./lessons.js";
-import { addToBlacklist, removeFromBlacklist, listBlacklist } from "./symbol-blacklist.js";
-import { config } from "./config.js";
+import { listLessons, addLesson, evolveThresholds, getPerformanceHistory } from "./src/strategy/lessons.js";
+import { addToBlacklist, removeFromBlacklist, listBlacklist } from "./src/memory/symbol-blacklist.js";
+import { config } from "./src/core/config.js";
 
 function out(data) { console.log(JSON.stringify(data, null, 2)); }
 function die(msg) { console.error(JSON.stringify({ error: msg })); process.exit(1); }
@@ -41,7 +41,7 @@ async function main() {
     case "balance": return out(await getWalletBalances());
 
     case "account": {
-      const { getAccount, isPaperMode } = await import("./paper-trading.js");
+      const { getAccount, isPaperMode } = await import("./src/trading/paper-trading.js");
       if (!isPaperMode()) return out({ note: "live mode — use 'balance' and 'positions'" });
       return out(getAccount());
     }
@@ -113,18 +113,6 @@ async function main() {
 
     case "performance": { const o = opts(rest, [], ["limit"]); return out(getPerformanceHistory({ limit: o.limit ? Number(o.limit) : undefined })); }
 
-    case "backfill": {
-      // Reconcile historical realized PnL in lessons.json with the exchange's
-      // actual closed-position records (Bybit). Dry-run unless --apply.
-      const { runBackfill } = await import("./tools/backfill-pnl.js");
-      const o = opts(rest, [], ["window", "limit"], ["apply"]);
-      return out(await runBackfill({
-        apply: Boolean(o.apply),
-        window: o.window ? Number(o.window) : 60,
-        limit: o.limit ? Number(o.limit) : null,
-      }));
-    }
-
     case "blacklist":
       if (rest[0] === "add") { const o = opts(rest.slice(1), ["symbol", "reason"]); return out(addToBlacklist({ symbol: o.symbol, reason: o.reason })); }
       if (rest[0] === "remove") { const o = opts(rest.slice(1), ["symbol"]); return out(removeFromBlacklist({ symbol: o.symbol })); }
@@ -137,7 +125,7 @@ async function main() {
     }
 
     default:
-      die(`Unknown command: ${sub || "(none)"}\nCommands: balance positions pnl orders candidates detail funding openinterest mark open close leverage screen manage config lessons evolve performance backfill blacklist start`);
+      die(`Unknown command: ${sub || "(none)"}\nCommands: balance positions pnl orders candidates detail funding openinterest mark open close leverage screen manage config lessons evolve performance blacklist start`);
   }
 }
 

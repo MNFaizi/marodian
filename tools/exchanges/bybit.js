@@ -16,8 +16,8 @@
  */
 
 import crypto from "crypto";
-import { log } from "../../logger.js";
-import { config } from "../../config.js";
+import { log } from "../../src/core/logger.js";
+import { config } from "../../src/core/config.js";
 
 const BASE_MAINNET = "https://api.bybit.com";
 const BASE_DEMO = "https://api-demo.bybit.com"; // Bybit "Demo Trading" host (api-demo.bybit.com)

@@ -4,8 +4,8 @@
  */
 
 import fs from "fs";
-import { log } from "./logger.js";
-import { repoPath } from "./repo-root.js";
+import { log } from "../core/logger.js";
+import { repoPath } from "../../repo-root.js";
 
 const FILE = repoPath("symbol-blacklist.json");
 

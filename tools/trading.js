@@ -12,11 +12,11 @@
 import * as exchange from "./exchange.js";
 import { getMyPositions } from "./positions.js";
 import { getWalletBalances } from "./wallet.js";
-import { config, computePositionNotional } from "../config.js";
-import { log } from "../logger.js";
-import { trackPosition, recordClose } from "../state.js";
-import { getAndClearStagedSignals } from "../signal-tracker.js";
-import { open as paperOpen, close as paperClose, setPositionFields as paperSetFields } from "../paper-trading.js";
+import { config, computePositionNotional } from "../src/core/config.js";
+import { log } from "../src/core/logger.js";
+import { trackPosition, recordClose } from "../src/core/state.js";
+import { getAndClearStagedSignals } from "../src/strategy/signal-tracker.js";
+import { open as paperOpen, close as paperClose, setPositionFields as paperSetFields } from "../src/trading/paper-trading.js";
 
 // ─── Symbol filter cache (lot size / tick size / min notional) ───────────────
 let _filtersCache = null;

@@ -1,7 +1,8 @@
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
-import { repoPath } from "./repo-root.js";
+import { repoPath } from "../../repo-root.js";
 
 const DEFAULT_ENV_PATH = repoPath(".env");
 const DEFAULT_KEY_PATH = repoPath(".envrypt");
@@ -121,3 +122,16 @@ export function encryptEnvRaw({
 }
 
 loadEnv();
+
+const __filename = fileURLToPath(import.meta.url);
+const isMain = process.argv[1] ? path.resolve(process.argv[1]) === __filename : false;
+if (isMain) {
+  const sub = process.argv[2];
+  if (sub === "encrypt") {
+    const { outPath } = encryptEnvRaw();
+    console.log(`Encrypted .env.raw → ${outPath}`);
+  } else {
+    console.error("Usage: node src/core/envcrypt.js encrypt  (reads .env.raw → writes .env)");
+    process.exit(1);
+  }
+}

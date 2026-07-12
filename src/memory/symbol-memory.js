@@ -9,9 +9,9 @@
  */
 
 import fs from "fs";
-import { log } from "./logger.js";
-import { repoPath } from "./repo-root.js";
-import { config } from "./config.js";
+import { log } from "../core/logger.js";
+import { repoPath } from "../../repo-root.js";
+import { config } from "../core/config.js";
 
 const FILE = repoPath("symbol-memory.json");
 const MAX_NOTES = 12;

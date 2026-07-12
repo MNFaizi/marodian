@@ -4,7 +4,7 @@
  */
 
 import * as exchange from "./exchange.js";
-import { config } from "../config.js";
+import { config } from "../src/core/config.js";
 
 function round2(n) { return Math.round(Number(n || 0) * 100) / 100; }
 

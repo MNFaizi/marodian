@@ -16,7 +16,7 @@
  */
 
 import crypto from "crypto";
-import { log } from "../../logger.js";
+import { log } from "../../src/core/logger.js";
 
 const BASE_MAINNET = "https://fapi.binance.com";
 const BASE_TESTNET = "https://testnet.binancefuture.com";

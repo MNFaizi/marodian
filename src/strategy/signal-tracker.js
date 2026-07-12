@@ -6,7 +6,7 @@
  * position is opened, so entry metrics can be persisted for learning.
  */
 
-import { log } from "./logger.js";
+import { log } from "../core/logger.js";
 
 // In-memory staging area — cleared after retrieval or after 10 minutes
 const _staged = new Map();

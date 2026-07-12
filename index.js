@@ -10,18 +10,18 @@
  * safely. Startup only fires when this file is the main entry.
  */
 
-import "./envcrypt.js";
+import "./src/core/envcrypt.js";
 import path from "path";
 import { fileURLToPath } from "url";
 import cron from "node-cron";
 import readline from "readline";
-import { agentLoop } from "./agent.js";
+import { agentLoop } from "./src/agent/agent.js";
 import { executeTool, registerCronRestarter } from "./tools/executor.js";
 import { getWalletBalances } from "./tools/wallet.js";
 import { getMyPositions } from "./tools/positions.js";
 import { getTopCandidates } from "./tools/screening.js";
-import { config } from "./config.js";
-import { log } from "./logger.js";
+import { config } from "./src/core/config.js";
+import { log } from "./src/core/logger.js";
 import {
     getStateSummary,
     getTrackedPositions,
@@ -30,7 +30,7 @@ import {
     updatePnlAndCheckExits,
     registerExitSignal,
     syncOpenPositions,
-} from "./state.js";
+} from "./src/core/state.js";
 import {
     getLessonsForPrompt,
     getPerformanceSummary,
@@ -38,9 +38,9 @@ import {
     getPerformanceHistory,
     addLesson,
     evolveThresholds,
-} from "./lessons.js";
-import { recordSymbolClose } from "./symbol-memory.js";
-import { getDecisionSummary, appendDecision } from "./decision-log.js";
+} from "./src/strategy/lessons.js";
+import { recordSymbolClose } from "./src/memory/symbol-memory.js";
+import { getDecisionSummary, appendDecision } from "./src/memory/decision-log.js";
 import {
     sendMessage,
     startPolling,
@@ -50,7 +50,7 @@ import {
     rememberChatId,
     notifyCycleReport,
     notifyLiquidationWarn,
-} from "./telegram.js";
+} from "./src/core/telegram.js";
 
 // ─── Concurrency guards ─────────────────────────────────────────────────────
 let _screeningBusy = false;
@@ -331,7 +331,7 @@ async function pollExits() {
                         const evo = evolveThresholds();
                         if (config.darwin?.enabled) {
                             const { recomputeWeights } =
-                                await import("./signal-weights.js");
+                                await import("./src/strategy/signal-weights.js");
                             recomputeWeights(hist);
                         }
                         if (evo?.success)

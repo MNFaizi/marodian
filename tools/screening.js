@@ -6,11 +6,11 @@
 
 import * as exchange from "./exchange.js";
 import { getIndicators, suggestLevels } from "./chart-indicators.js";
-import { config } from "../config.js";
-import { log } from "../logger.js";
-import { stageSignals } from "../signal-tracker.js";
-import { isBlacklisted } from "../symbol-blacklist.js";
-import { isSymbolInCooldown } from "../symbol-memory.js";
+import { config } from "../src/core/config.js";
+import { log } from "../src/core/logger.js";
+import { stageSignals } from "../src/strategy/signal-tracker.js";
+import { isBlacklisted } from "../src/memory/symbol-blacklist.js";
+import { isSymbolInCooldown } from "../src/memory/symbol-memory.js";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 

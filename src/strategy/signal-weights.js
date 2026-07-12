@@ -7,8 +7,8 @@
  */
 
 import fs from "fs";
-import { repoPath } from "./repo-root.js";
-import { config } from "./config.js";
+import { repoPath } from "../../repo-root.js";
+import { config } from "../core/config.js";
 
 const FILE = repoPath("signal-weights.json");
 

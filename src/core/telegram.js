@@ -51,7 +51,7 @@ export async function rememberChatId(chat) {
   process.env.TELEGRAM_CHAT_ID = String(chat);
   try {
     const fs = await import("fs");
-    const { repoPath } = await import("./repo-root.js");
+    const { repoPath } = await import("../../repo-root.js");
     const p = repoPath("user-config.json");
     const u = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : {};
     u.telegramChatId = String(chat);

@@ -14,21 +14,21 @@
 import fs from "fs";
 import { execSync } from "child_process";
 import { REPO_ROOT, repoPath } from "../repo-root.js";
-import { config, computePositionNotional, reloadScreeningThresholds } from "../config.js";
-import { log } from "../logger.js";
-import { notifyOpen, notifyClose } from "../telegram.js";
+import { config, computePositionNotional, reloadScreeningThresholds } from "../src/core/config.js";
+import { log } from "../src/core/logger.js";
+import { notifyOpen, notifyClose } from "../src/core/telegram.js";
 
 import { getTopCandidates, getSymbolDetail } from "./screening.js";
 import { getFundingRate, getOpenInterest, getMarkPrice } from "./market.js";
 import { openPosition, closePosition, setLeverage, placeTakeProfit, placeStopLoss, cancelOrder } from "./trading.js";
 import { getWalletBalances } from "./wallet.js";
 import { getMyPositions, getPositionPnl, getOpenOrders } from "./positions.js";
-import { getSymbolMemory, addSymbolNote } from "../symbol-memory.js";
-import { getPerformanceHistory, addLesson, listLessons, pinLesson, unpinLesson, clearAllLessons } from "../lessons.js";
-import { listStrategies, getStrategy, addStrategy, removeStrategy, setActiveStrategy } from "../strategy-library.js";
-import { addToBlacklist, removeFromBlacklist, listBlacklist } from "../symbol-blacklist.js";
-import { setPositionInstruction } from "../state.js";
-import { getRecentDecisions } from "../decision-log.js";
+import { getSymbolMemory, addSymbolNote } from "../src/memory/symbol-memory.js";
+import { getPerformanceHistory, addLesson, listLessons, pinLesson, unpinLesson, clearAllLessons } from "../src/strategy/lessons.js";
+import { listStrategies, getStrategy, addStrategy, removeStrategy, setActiveStrategy } from "../src/strategy/strategy-library.js";
+import { addToBlacklist, removeFromBlacklist, listBlacklist } from "../src/memory/symbol-blacklist.js";
+import { setPositionInstruction } from "../src/core/state.js";
+import { getRecentDecisions } from "../src/memory/decision-log.js";
 
 const USER_CONFIG_PATH = repoPath("user-config.json");
 

@@ -7,8 +7,8 @@
  * presets work identically to the upstream Meridian version.
  */
 
-import { config } from "../config.js";
-import { log } from "../logger.js";
+import { config } from "../src/core/config.js";
+import { log } from "../src/core/logger.js";
 import { getKlinesOHLCV } from "./exchange.js";
 
 // ─── Indicator math ──────────────────────────────────────────────────────────

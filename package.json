@@ -8,13 +8,12 @@
     "marodian": "cli.js"
   },
   "scripts": {
-    "setup": "node setup.js",
     "start": "node index.js",
     "dev": "DRY_RUN=true node index.js",
     "dashboard": "node dashboard.js",
     "test": "npm run test:syntax",
     "test:syntax": "find . -path ./node_modules -prune -o -name '*.js' -exec node --check {} \\;",
-    "env:encrypt": "node scripts/envrypt.js encrypt",
+    "env:encrypt": "node src/core/envcrypt.js encrypt",
     "pm2:start": "pm2 start ecosystem.config.cjs",
     "pm2:restart": "pm2 restart marodian --update-env",
     "pm2:logs": "pm2 logs marodian --lines 100",
