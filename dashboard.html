@@ -394,6 +394,7 @@
     font-size: 11.5px; padding: 4px 10px; border-radius: 6px; cursor: pointer; }
   .cfg-subtab.active { color: var(--text); border-color: var(--blue); }
   .cfg-uc-fields { display: flex; flex-direction: column; gap: 4px; }
+  .cfg-uc-fields[hidden] { display: none; } /* explicit display:flex would otherwise defeat the hidden attr on JSON toggle */
   .cfg-frow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .cfg-frow input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
   .cfg-hint { flex-basis: 100%; margin: 0 0 2px 228px; font-size: 11px; color: var(--muted); font-family: var(--mono); }
@@ -883,6 +884,12 @@ function renderToggles(toggles) {
 // Fields mode renders each top-level key as a typed input (like the .env tab);
 // JSON mode is the raw-textarea escape hatch. Fields↔JSON sync through #cfgUc.
 let _cfgUcMode = "fields"; // "fields" | "json"
+// Snapshot of the live user-config.json keys at load time (persistence base) and
+// the parsed example (display hints only). Example defaults the user does NOT edit
+// must never be written back — otherwise placeholders like "openrouter/..." leak
+// into user-config.json and override .env LLM_MODEL on the next reload.
+let _cfgUcLive = {};
+let _cfgUcExample = {};
 function _cfgUcObj() { try { return JSON.parse(cfgEl("cfgUc").value || "{}") || {}; } catch { return null; } }
 function showUcMode(name) {
   _cfgUcMode = name;
@@ -917,6 +924,7 @@ function renderUcFields(obj) {
     else if (typeof v === "number") { inp.type = "number"; inp.step = "any"; inp.value = v; inp.dataset.kind = "number"; }
     else if (v === null || Array.isArray(v) || (typeof v === "object")) { inp.type = "text"; inp.value = JSON.stringify(v); inp.dataset.kind = "json"; }
     else { inp.type = "text"; inp.value = v ?? ""; inp.dataset.kind = "string"; }
+    inp.dataset.origStr = JSON.stringify(v); // rendered default — used to detect untouched example keys
     frow.append(inp);
     const hint = obj["_comment_" + k];
     if (hint) { const h = document.createElement("div"); h.className = "cfg-hint"; h.textContent = String(hint); frow.append(h); }
@@ -929,10 +937,16 @@ function syncUcFieldsToObj() {
   if (!obj) return; // malformed textarea — leave it as the source of truth
   for (const inp of cfgEl("cfgUcFields").querySelectorAll(".cfg-v")) {
     const k = inp.dataset.key;
-    if (inp.dataset.kind === "bool") obj[k] = inp.checked;
-    else if (inp.dataset.kind === "number") obj[k] = inp.value === "" ? null : Number(inp.value);
-    else if (inp.dataset.kind === "json") { try { obj[k] = JSON.parse(inp.value); } catch { obj[k] = inp.value; } }
-    else obj[k] = inp.value;
+    let val;
+    if (inp.dataset.kind === "bool") val = inp.checked;
+    else if (inp.dataset.kind === "number") val = inp.value === "" ? null : Number(inp.value);
+    else if (inp.dataset.kind === "json") { try { val = JSON.parse(inp.value); } catch { val = inp.value; } }
+    else val = inp.value;
+    // Skip example-only keys the user left at their placeholder default — persisting
+    // them would leak example values (e.g. "openrouter/...") into user-config.json.
+    const inLive = Object.prototype.hasOwnProperty.call(_cfgUcLive, k);
+    if (!inLive && JSON.stringify(val) === (inp.dataset.origStr ?? "")) continue;
+    obj[k] = val;
   }
   cfgEl("cfgUc").value = JSON.stringify(obj, null, 2) + "\n";
 }
@@ -942,10 +956,13 @@ function syncUcFieldsToObj() {
 function setUcFromText(text, defaults) {
   let obj;
   try { obj = JSON.parse(text || "{}") || {}; } catch { obj = null; }
-  if (obj && defaults && typeof defaults === "object") obj = { ...defaults, ...obj };
+  _cfgUcLive = obj ? { ...obj } : {};                              // persistence base (live keys only)
+  _cfgUcExample = (defaults && typeof defaults === "object") ? defaults : {};
   if (obj) {
+    // Textarea holds LIVE keys only (no example merge) so JSON-mode saves can't
+    // leak example placeholders. Fields view still renders the merge for visibility.
     cfgEl("cfgUc").value = JSON.stringify(obj, null, 2) + "\n";
-    renderUcFields(obj); showUcMode("fields");
+    renderUcFields({ ..._cfgUcExample, ...obj }); showUcMode("fields");
   } else {
     cfgEl("cfgUc").value = text; // invalid JSON — raw mode so the user can fix it
     showUcMode("json");
@@ -955,7 +972,7 @@ function setUcFromText(text, defaults) {
 function cfgUcMode(name) {
   if (name === _cfgUcMode) return;
   if (_cfgUcMode === "fields") syncUcFieldsToObj();
-  if (name === "fields") { const o = _cfgUcObj(); if (!o) return; renderUcFields(o); }
+  if (name === "fields") { const o = _cfgUcObj(); if (!o) return; renderUcFields({ ..._cfgUcExample, ...o }); }
   showUcMode(name);
 }
 
