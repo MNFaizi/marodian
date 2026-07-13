@@ -10,6 +10,7 @@
 
 import fs from "fs";
 import { log } from "../core/logger.js";
+import { writeJsonAtomic } from "../core/atomic-write.js";
 import { repoPath } from "../../repo-root.js";
 import { config } from "../core/config.js";
 
@@ -27,7 +28,7 @@ function load() {
 }
 
 function save(data) {
-  fs.writeFileSync(FILE, JSON.stringify(data, null, 2));
+  writeJsonAtomic(FILE, data);
 }
 
 function empty() {

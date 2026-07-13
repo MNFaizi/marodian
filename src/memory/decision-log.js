@@ -1,5 +1,6 @@
 import fs from "fs";
 import { log } from "../core/logger.js";
+import { writeJsonAtomic } from "../core/atomic-write.js";
 import { repoPath } from "../../repo-root.js";
 
 const DECISION_LOG_FILE = repoPath("decision-log.json");
@@ -18,7 +19,7 @@ function load() {
 }
 
 function save(data) {
-  fs.writeFileSync(DECISION_LOG_FILE, JSON.stringify(data, null, 2));
+  writeJsonAtomic(DECISION_LOG_FILE, data);
 }
 
 function sanitize(value, maxLen = 280) {

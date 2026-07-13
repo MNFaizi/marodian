@@ -5,6 +5,7 @@
 
 import fs from "fs";
 import { log } from "../core/logger.js";
+import { writeJsonAtomic } from "../core/atomic-write.js";
 import { repoPath } from "../../repo-root.js";
 
 const FILE = repoPath("strategy-library.json");
@@ -40,7 +41,7 @@ function load() {
     return d;
   } catch { return { strategies: { ...DEFAULTS }, active: "trend_follow_supertrend" }; }
 }
-function save(data) { fs.writeFileSync(FILE, JSON.stringify(data, null, 2)); }
+function save(data) { writeJsonAtomic(FILE, data); }
 
 export function listStrategies() {
   const data = load();

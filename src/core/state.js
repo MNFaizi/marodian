@@ -8,6 +8,7 @@
 
 import fs from "fs";
 import { log } from "./logger.js";
+import { writeJsonAtomic } from "./atomic-write.js";
 import { repoPath } from "../../repo-root.js";
 
 const STATE_FILE = repoPath("state.json");
@@ -33,8 +34,14 @@ function load() {
   if (!fs.existsSync(STATE_FILE)) {
     return { positions: {}, recentEvents: [], lastUpdated: null };
   }
+  const raw = fs.readFileSync(STATE_FILE, "utf8");
+  // Empty/whitespace = transient (concurrent writer mid-rename, or a fresh file),
+  // not corruption — return defaults silently instead of logging a scary error.
+  if (!raw || !raw.trim()) {
+    return { positions: {}, recentEvents: [], lastUpdated: null };
+  }
   try {
-    return JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
+    return JSON.parse(raw);
   } catch (err) {
     log("state_error", `Failed to read state.json: ${err.message}`);
     return { positions: {}, recentEvents: [], lastUpdated: null };
@@ -44,7 +51,7 @@ function load() {
 function save(state) {
   try {
     state.lastUpdated = new Date().toISOString();
-    fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
+    writeJsonAtomic(STATE_FILE, state);
   } catch (err) {
     log("state_error", `Failed to write state.json: ${err.message}`);
   }

@@ -17,6 +17,7 @@ import { REPO_ROOT, repoPath } from "../repo-root.js";
 import { config, computePositionNotional, reloadScreeningThresholds } from "../src/core/config.js";
 import { log } from "../src/core/logger.js";
 import { notifyOpen, notifyClose } from "../src/core/telegram.js";
+import { writeJsonAtomic } from "../src/core/atomic-write.js";
 
 import { getTopCandidates, getSymbolDetail } from "./screening.js";
 import { getFundingRate, getOpenInterest, getMarkPrice } from "./market.js";
@@ -97,7 +98,7 @@ function updateConfig({ key, value } = {}) {
   try {
     const data = fs.existsSync(USER_CONFIG_PATH) ? JSON.parse(fs.readFileSync(USER_CONFIG_PATH, "utf8")) : {};
     data[key] = value;
-    fs.writeFileSync(USER_CONFIG_PATH, JSON.stringify(data, null, 2));
+    writeJsonAtomic(USER_CONFIG_PATH, data);
     reloadScreeningThresholds();
     log("config", `Updated ${key} = ${JSON.stringify(value)}`);
     return { success: true, saved: true, key, value };

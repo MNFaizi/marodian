@@ -9,6 +9,7 @@ import { parseArgs } from "util";
 import { spawn } from "child_process";
 import { repoPath } from "./repo-root.js";
 import "./src/core/envcrypt.js";
+import { writeJsonAtomic } from "./src/core/atomic-write.js";
 
 import { getWalletBalances } from "./tools/wallet.js";
 import { getMyPositions, getPositionPnl, getOpenOrders } from "./tools/positions.js";
@@ -100,7 +101,7 @@ async function main() {
         const p = repoPath("user-config.json");
         const u = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : {};
         u[key] = isNaN(Number(value)) ? (value === "true" ? true : value === "false" ? false : value) : Number(value);
-        fs.writeFileSync(p, JSON.stringify(u, null, 2));
+        writeJsonAtomic(p, u);
         return out({ saved: true, key, value: u[key] });
       }
       die("config get | config set <key> <value>");

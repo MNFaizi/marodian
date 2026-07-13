@@ -52,10 +52,11 @@ export async function rememberChatId(chat) {
   try {
     const fs = await import("fs");
     const { repoPath } = await import("../../repo-root.js");
+    const { writeJsonAtomic } = await import("./atomic-write.js");
     const p = repoPath("user-config.json");
     const u = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : {};
     u.telegramChatId = String(chat);
-    fs.writeFileSync(p, JSON.stringify(u, null, 2));
+    writeJsonAtomic(p, u);
   } catch { /* ignore */ }
 }
 

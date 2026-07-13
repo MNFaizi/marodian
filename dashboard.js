@@ -29,6 +29,7 @@ import { envryptEncrypt, getEnvcryptKey, shouldEncryptEnvKey } from "./src/core/
 import { log } from "./src/core/logger.js";
 import { getAccount, getBalanceView, getOpenPositionsMarked, isPaperMode } from "./src/trading/paper-trading.js";
 import { getStateSummary, getTrackedPositions } from "./src/core/state.js";
+import { writeAtomic } from "./src/core/atomic-write.js";
 import { getRecentDecisions } from "./src/memory/decision-log.js";
 import { getPerformanceHistory, listLessons } from "./src/strategy/lessons.js";
 
@@ -487,7 +488,7 @@ function apiConfigSave({ userConfigRaw, envEdits } = {}) {
     try { parsed = JSON.parse(userConfigRaw); }
     catch (e) { return { ok: false, error: `user-config.json is invalid JSON: ${e.message}` }; }
     backups.push(backupFile(USER_CONFIG_PATH));
-    fs.writeFileSync(USER_CONFIG_PATH, `${JSON.stringify(parsed, null, 2)}\n`);
+    writeAtomic(USER_CONFIG_PATH, `${JSON.stringify(parsed, null, 2)}\n`);
     out.userConfig = { valid: true };
   }
 

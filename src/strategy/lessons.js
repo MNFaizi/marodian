@@ -12,6 +12,7 @@
 
 import fs from "fs";
 import { log } from "../core/logger.js";
+import { writeJsonAtomic } from "../core/atomic-write.js";
 import { repoPath } from "../../repo-root.js";
 import { config, reloadScreeningThresholds } from "../core/config.js";
 
@@ -24,7 +25,7 @@ function load() {
   if (!fs.existsSync(FILE)) return { lessons: [], performance: [] };
   try { return JSON.parse(fs.readFileSync(FILE, "utf8")); } catch { return { lessons: [], performance: [] }; }
 }
-function save(data) { fs.writeFileSync(FILE, JSON.stringify(data, null, 2)); }
+function save(data) { writeJsonAtomic(FILE, data); }
 
 function uid() { return `l_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`; }
 
@@ -196,7 +197,7 @@ export function evolveThresholds() {
       const cfgPath = repoPath("user-config.json");
       const u = fs.existsSync(cfgPath) ? JSON.parse(fs.readFileSync(cfgPath, "utf8")) : {};
       for (const c of changes) u[c.key] = c.after;
-      fs.writeFileSync(cfgPath, JSON.stringify(u, null, 2));
+      writeJsonAtomic(cfgPath, u);
       reloadScreeningThresholds();
     } catch (e) {
       log("warn", `evolveThresholds persist failed: ${e.message}`);

@@ -7,6 +7,7 @@
  */
 
 import fs from "fs";
+import { writeJsonAtomic } from "../core/atomic-write.js";
 import { repoPath } from "../../repo-root.js";
 import { config } from "../core/config.js";
 
@@ -22,7 +23,7 @@ function load() {
   if (!fs.existsSync(FILE)) return { weights: {}, updated_at: null, samples: 0 };
   try { return JSON.parse(fs.readFileSync(FILE, "utf8")); } catch { return { weights: {}, updated_at: null, samples: 0 }; }
 }
-function save(data) { fs.writeFileSync(FILE, JSON.stringify(data, null, 2)); }
+function save(data) { writeJsonAtomic(FILE, data); }
 
 export function getWeights() {
   return load().weights || {};
