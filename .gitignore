@@ -24,3 +24,5 @@ marodian.pid
 
 .env.bak.*
 user-config.json.*
+
+.impeccable
