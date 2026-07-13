@@ -38,6 +38,7 @@ const LOG_DIR = repoPath("logs");
 const BOT_PID_FILE = repoPath("marodian.pid");
 const USER_CONFIG_PATH = repoPath("user-config.json");
 const ENV_PATH = repoPath(".env");
+const ENV_EXAMPLE_PATH = repoPath(".env.example");
 const MASK = "••••••••"; // secret sentinel — value never sent to browser
 const ENV_KEY_RE = /^[A-Z_][A-Z0-9_]*$/;
 
@@ -369,11 +370,28 @@ function backupFile(p) {
 }
 
 /**
- * GET /api/config/edit — editable model. Secret .env values (shouldEncryptEnvKey)
- * are replaced with a fixed MASK sentinel so live secrets never reach the browser.
- * Non-secret values are returned as-is. user-config.json is returned as raw text.
+ * Seed .env from .env.example on first run so the config editor has real fields
+ * to render (and the bot reads the same defaults the UI shows). No-op once .env
+ * exists. Called when the config editor opens — the dashboard-driven setup path
+ * needs no manual `cp .env.example .env`.
+ */
+function ensureEnvFile() {
+  if (fs.existsSync(ENV_PATH)) return;
+  try {
+    const example = fs.readFileSync(ENV_EXAMPLE_PATH, "utf8");
+    writeAtomic(ENV_PATH, example);
+    log("dashboard", "seeded .env from .env.example (first run)");
+  } catch { /* .env.example missing — editor renders an empty env tab */ }
+}
+
+/**
+ * GET /api/config/edit — editable model. Non-empty secret .env values
+ * (shouldEncryptEnvKey) are replaced with a fixed MASK sentinel so live secrets
+ * never reach the browser; empty secrets render as empty fields. Non-secret
+ * values are returned as-is. user-config.json is returned as raw text.
  */
 function apiConfigEdit() {
+  ensureEnvFile();
   let userConfigRaw = "";
   try { userConfigRaw = fs.readFileSync(USER_CONFIG_PATH, "utf8"); } catch { /* missing */ }
   // Full documented default set (keys + _comment_* hints) so the Fields view can
@@ -386,7 +404,7 @@ function apiConfigEdit() {
   for (const [key, entry] of env) {
     if (managed.has(key)) continue; // rendered as a dedicated toggle instead
     const secret = shouldEncryptEnvKey(key);
-    envKeys.push({ key, value: secret ? MASK : entry.value, secret });
+    envKeys.push({ key, value: secret && entry.value ? MASK : entry.value, secret });
   }
   const toggles = TOGGLES_SPEC.map((spec) => ({
     ...spec,
