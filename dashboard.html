@@ -1,44 +1,45 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Marodian · Paper Trading Dashboard</title>
 <meta name="color-scheme" content="dark" />
-<meta name="theme-color" content="#0b0a09" />
+<meta name="theme-color" content="#06070e" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <style>
   /* ════════════════════════════════════════════════════════════════════════
-     MARODIAN · "The Ledger" — a warm-ink financial terminal.
-     Display: Fraunces (editorial serif) · Data: IBM Plex Mono · UI: IBM Plex Sans.
+     MARODIAN · calm, flat "Ledger" surface — opaque panels, solid text, one
+     violet accent. Atmosphere removed (see PRODUCT.md "Calm over spectacle").
+     Display: Bricolage Grotesque · Data: IBM Plex Mono · UI: Sora.
      The JS depends on these CSS-variable NAMES + element IDs/classes — do not rename.
      ════════════════════════════════════════════════════════════════════════ */
   :root {
-    --bg: #0b0a09; --bg-glow: #100e0c;
-    --panel: #141210; --panel2: #1b1814;
-    --border: #2b2620; --border-soft: #211d17;
+    --bg: #06070e; --bg-glow: #0b0d1c;
+    --panel: rgba(20,22,40,.55); --panel2: rgba(28,31,54,.62);
+    --border: rgba(150,160,220,.14); --border-soft: rgba(150,160,220,.07);
 
-    --text: #ece4d3;        /* warm parchment */
-    --muted: #968d7b;       /* warm secondary */
-    --muted-2: #6c6457;
-    --gold: #d8a13a;        /* signature accent */
-    --gold-soft: rgba(216,161,58,.15);
+    --text: #eef1ff;        /* cool starlight white */
+    --muted: #9aa1c4;       /* cool secondary */
+    --muted-2: #8b91b8;   /* AA-cleared: ~6.5:1 on panel bg (was #686f96, ~3.7:1) */
+    --gold: #8b5cf6;        /* signature accent (electric violet) */
+    --gold-soft: rgba(139,92,246,.16);
 
-    /* PnL + categorical tones — desaturated, harmonious (referenced by JS) */
-    --green: #4cc28a;  --green-soft: rgba(76,194,138,.13);
-    --red:   #ef6f6f;  --red-soft:   rgba(239,111,111,.13);
-    --yellow:#e6b15c;
-    --orange:#e0894a;
-    --blue:  #6f9bc0;
-    --cyan:  #5fb6b0;
-    --purple:#b08fc4;
-    --gray:  #8c8478;
+    /* PnL + categorical tones — vivid, saturated (referenced by JS) */
+    --green: #2ee6a6;  --green-soft: rgba(46,230,166,.14);
+    --red:   #ff5470;  --red-soft:   rgba(255,84,112,.14);
+    --yellow:#fcb43a;
+    --orange:#ff8a3d;
+    --blue:  #4d8dff;
+    --cyan:  #22d3ee;
+    --purple:#a78bfa;
+    --gray:  #8b91b0;
 
-    --r-card: 8px; --r-kpi: 6px; --r-pill: 4px;
-    --serif: "Fraunces", "Iowan Old Style", Georgia, serif;
-    --sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+    --r-card: 14px; --r-kpi: 10px; --r-pill: 999px;
+    --serif: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --sans: "Sora", ui-sans-serif, system-ui, sans-serif;
     --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
 
@@ -47,36 +48,21 @@
   body {
     margin: 0;
     font-family: var(--sans);
-    background:
-      radial-gradient(1100px 560px at 82% -12%, rgba(216,161,58,.08), transparent 62%),
-      radial-gradient(820px 480px at -8% 108%, rgba(76,194,138,.055), transparent 60%),
-      radial-gradient(700px 700px at 50% 120%, rgba(239,111,111,.035), transparent 60%),
-      var(--bg);
+    background: var(--bg);
     color: var(--text);
     font-size: 14px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
-  /* fine film grain for atmosphere */
-  body::before {
-    content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
-    opacity: .045; mix-blend-mode: soft-light;
-  }
+  /* atmosphere removed — calm, flat surface (see PRODUCT.md "Calm over spectacle") */
 
   /* ─── Topbar / masthead ─────────────────────────────────────────────────── */
   header.topbar {
     position: sticky; top: 0; z-index: 30;
-    background: linear-gradient(180deg, rgba(20,18,16,.96), rgba(20,18,16,.88));
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background: #0a0c14;
     border-bottom: 1px solid var(--border);
-    box-shadow: 0 1px 0 rgba(216,161,58,.10), 0 14px 30px -22px rgba(0,0,0,.9);
-  }
-  header.topbar::after {
-    content: ""; display: block; height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(216,161,58,.45) 18%, rgba(216,161,58,.45) 82%, transparent);
+    box-shadow: 0 1px 0 rgba(0,0,0,.4);
   }
   .masthead {
     display: flex; align-items: center; justify-content: space-between;
@@ -84,14 +70,13 @@
   }
   .brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
   .brand .mark {
-    width: 17px; height: 17px; fill: var(--gold);
+    width: 18px; height: 18px;
+    fill: var(--gold);
     align-self: center; flex: none;
-    filter: drop-shadow(0 0 7px rgba(216,161,58,.45));
-    animation: markPulse 4.5s ease-in-out infinite;
   }
   .brand .name {
-    font-family: var(--serif); font-weight: 600; font-size: 22px;
-    letter-spacing: -.012em; font-optical-sizing: auto; line-height: 1;
+    font-family: var(--serif); font-weight: 700; font-size: 24px;
+    letter-spacing: -.02em; line-height: 1;
     color: var(--text);
   }
   .brand small {
@@ -107,28 +92,30 @@
   /* mode + status badges (JS toggles .paper/.testnet/.live) */
   .badge {
     display: inline-flex; align-items: center; gap: 6px;
-    padding: 3px 9px; border-radius: var(--r-pill);
+    padding: 4px 11px; border-radius: var(--r-pill);
     font-family: var(--sans); font-size: 10.5px; font-weight: 600;
     letter-spacing: .14em; text-transform: uppercase;
     border: 1px solid transparent; white-space: nowrap;
   }
   .badge::before {
     content: ""; width: 6px; height: 6px; border-radius: 50%;
-    background: currentColor; box-shadow: 0 0 7px currentColor;
+    background: currentColor;
   }
-  .badge.paper  { color: var(--blue);  background: rgba(111,155,192,.12); border-color: rgba(111,155,192,.28); }
-  .badge.testnet{ color: var(--cyan);  background: rgba(95,182,176,.12);  border-color: rgba(95,182,176,.28); }
-  .badge.live   { color: var(--red);   background: rgba(239,111,111,.13); border-color: rgba(239,111,111,.34); animation: livePulse 2.4s ease-in-out infinite; }
+  .badge.paper  { color: var(--blue);  background: rgba(77,141,255,.14);  border-color: rgba(77,141,255,.34); }
+  .badge.testnet{ color: var(--cyan);  background: rgba(34,211,238,.14);  border-color: rgba(34,211,238,.34); }
+  .badge.live   { color: var(--red);   background: rgba(255,84,112,.15);  border-color: rgba(255,84,112,.4); }
 
   button.btn {
     display: inline-flex; align-items: center; gap: 6px;
-    background: var(--panel2); color: var(--text);
+    background: #14172a;
+    color: var(--text);
     border: 1px solid var(--border); border-radius: var(--r-pill);
-    padding: 6px 12px; font-family: var(--sans); font-size: 12px; font-weight: 500;
-    letter-spacing: .02em; cursor: pointer;
+    padding: 7px 14px; font-family: var(--sans); font-size: 12px; font-weight: 500;
+    letter-spacing: .01em; cursor: pointer;
     transition: border-color .18s, background .18s, color .18s, transform .08s;
   }
-  button.btn:hover { border-color: var(--gold); color: var(--gold); }
+  button.btn:hover { border-color: var(--gold); color: #fff; background: #181c33; }
+  button.btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   button.btn:active { transform: translateY(1px); }
   button.btn.off { opacity: .5; }
 
@@ -139,32 +126,40 @@
   }
   .kpi {
     position: relative; flex: 1 1 116px; min-width: 104px;
-    padding: 9px 14px 10px;
-    background: linear-gradient(180deg, rgba(27,24,20,.55), rgba(20,18,16,.35));
+    padding: 10px 14px 11px;
+    background: transparent;
     border-radius: 0;
+    transition: background .2s;
   }
+  .kpi:hover { background: rgba(255,255,255,.025); }
   .kpi + .kpi::before {
     content: ""; position: absolute; left: 0; top: 14%; bottom: 14%; width: 1px;
     background: var(--border-soft);
   }
   .kpi .label {
     color: var(--muted); font-size: 10px; font-weight: 500;
-    text-transform: uppercase; letter-spacing: .13em;
+    text-transform: uppercase; letter-spacing: .14em;
   }
   .kpi .val {
     margin-top: 3px; font-family: var(--mono); font-size: 16.5px; font-weight: 500;
     color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -.01em;
   }
   .kpi.hero { flex: 1 1 240px; }
-  .kpi.hero .label { color: var(--gold); }
+  .kpi.hero .label { color: var(--muted); }
   .kpi.hero .val {
-    font-family: var(--serif); font-weight: 600; font-size: 31px; line-height: 1.05;
-    letter-spacing: -.022em; font-optical-sizing: auto;
+    font-family: var(--serif); font-weight: 700; font-size: 32px; line-height: 1.05;
+    letter-spacing: -.025em;
+    color: var(--text);
   }
-  .kpi.hero::after {
-    content: ""; position: absolute; left: 14px; right: 30%; bottom: 2px; height: 1px;
-    background: linear-gradient(90deg, rgba(216,161,58,.5), transparent);
+  .kpi.hero .hero-sub {
+    margin-top: 6px; display: flex; gap: 16px; flex-wrap: wrap;
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
   }
+  .kpi.hero .hero-sub i {
+    font-style: normal; color: var(--muted-2); text-transform: uppercase;
+    letter-spacing: .08em; font-size: 9px; margin-right: 5px;
+  }
+  .kpi.hero .hero-sub b { font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
 
   /* ─── Layout ────────────────────────────────────────────────────────────── */
   main { position: relative; z-index: 1; padding: 18px 22px 64px; max-width: 1500px; margin: 0 auto; }
@@ -173,24 +168,20 @@
   @media (max-width: 1100px) { .row2 { grid-template-columns: 1fr; } }
 
   .card {
-    background: linear-gradient(180deg, rgba(27,24,20,.62), rgba(16,14,12,.62));
+    position: relative;
+    background: #0c0e18;
     border: 1px solid var(--border); border-radius: var(--r-card);
     overflow: hidden;
-    box-shadow: inset 0 1px 0 rgba(236,228,211,.025), 0 18px 40px -30px rgba(0,0,0,.8);
+    box-shadow: 0 1px 0 rgba(0,0,0,.25);
     transition: border-color .2s;
   }
-  .card:hover { border-color: rgba(216,161,58,.18); }
+  .card:hover { border-color: rgba(150,160,220,.26); }
   .card > h2 {
-    margin: 0; padding: 12px 16px;
+    margin: 0; padding: 13px 16px;
     font-family: var(--sans); font-size: 11px; font-weight: 600;
     text-transform: uppercase; letter-spacing: .16em; color: var(--muted);
     border-bottom: 1px solid var(--border-soft);
     display: flex; align-items: center; gap: 9px; justify-content: space-between;
-  }
-  .card > h2::before {
-    content: ""; width: 3px; height: 13px; border-radius: 2px;
-    background: linear-gradient(180deg, var(--gold), rgba(216,161,58,.25));
-    margin-right: 2px;
   }
   .card > h2 .count {
     color: var(--text); background: var(--panel2); border: 1px solid var(--border-soft);
@@ -211,24 +202,32 @@
   th {
     color: var(--muted-2); font-family: var(--sans); font-weight: 500; font-size: 10px;
     text-transform: uppercase; letter-spacing: .1em;
-    position: sticky; top: 0; background: var(--panel);
+    position: sticky; top: 0; background: #0c0e18;
     border-bottom: 1px solid var(--border);
   }
   td.l, th.l { text-align: left; }
   tbody tr { transition: background .12s; }
-  tbody tr:hover { background: rgba(216,161,58,.045); }
+  tbody tr:hover { background: rgba(255,255,255,.03); }
   tbody tr:last-child td { border-bottom: none; }
   .sym { font-weight: 600; letter-spacing: -.01em; }
+  .pos-table .col-sym { position: sticky; left: 0; background: #0c0e18; z-index: 1; box-shadow: inset -1px 0 0 var(--border); }
+  .pos-table tbody tr:hover .col-sym { background: #11142a; }
   .side {
     font-family: var(--sans); font-size: 10px; font-weight: 700; letter-spacing: .08em;
-    padding: 2px 7px; border-radius: var(--r-pill);
+    padding: 2px 8px; border-radius: var(--r-pill);
   }
-  .side.LONG  { background: var(--green-soft); color: var(--green); }
-  .side.SHORT { background: var(--red-soft);   color: var(--red); }
+  .side.LONG  { background: var(--green-soft); color: var(--green); box-shadow: inset 0 0 0 1px rgba(46,230,166,.25); }
+  .side.SHORT { background: var(--red-soft);   color: var(--red);   box-shadow: inset 0 0 0 1px rgba(255,84,112,.25); }
   .pill {
     font-family: var(--sans); font-size: 10px; font-weight: 500; letter-spacing: .04em;
-    padding: 1px 7px; border-radius: var(--r-pill); background: var(--panel2);
+    padding: 1px 8px; border-radius: var(--r-pill); background: var(--panel2);
     color: var(--muted); border: 1px solid var(--border-soft);
+  }
+  .liq-warn {
+    font-family: var(--sans); font-size: 10px; font-weight: 600; letter-spacing: .02em;
+    padding: 1px 7px; border-radius: var(--r-pill); white-space: nowrap;
+    background: rgba(255,138,61,.16); color: var(--orange);
+    box-shadow: inset 0 0 0 1px rgba(255,138,61,.35);
   }
   .num { font-variant-numeric: tabular-nums; }
   .muted { color: var(--muted); }
@@ -249,8 +248,8 @@
   #equity {
     position: relative; border-radius: var(--r-pill); overflow: hidden;
     background-image:
-      linear-gradient(0deg, rgba(236,228,211,.025) 1px, transparent 1px),
-      linear-gradient(0deg, rgba(236,228,211,.025) 1px, transparent 1px);
+      linear-gradient(0deg, rgba(255,255,255,.035) 1px, transparent 1px),
+      linear-gradient(0deg, rgba(255,255,255,.035) 1px, transparent 1px);
     background-size: 100% 25%, 100% 25%;
     background-position: 0 25%, 0 75%;
   }
@@ -262,10 +261,10 @@
   #logBody { padding: 6px 0; }
   .logrow {
     display: flex; gap: 11px; padding: 2.5px 16px;
-    border-bottom: 1px solid rgba(43,38,32,.5);
+    border-bottom: 1px solid rgba(150,160,220,.06);
     transition: background .1s;
   }
-  .logrow:hover { background: rgba(216,161,58,.04); }
+  .logrow:hover { background: rgba(255,255,255,.03); }
   .logrow .lts { color: var(--muted-2); flex: 0 0 64px; font-variant-numeric: tabular-nums; }
   .logrow .lcat {
     flex: 0 0 92px; font-weight: 600; font-size: 11px;
@@ -273,45 +272,57 @@
   }
   .logrow .lmsg { white-space: pre-wrap; word-break: break-word; color: var(--text); }
 
+  /* ─── Learning feed (the self-improving edge, first-class) ───────────────── */
+  .lesson { display: flex; gap: 9px; padding: 7px 16px; border-bottom: 1px solid var(--border-soft); align-items: flex-start; }
+  .lesson:last-child { border-bottom: none; }
+  .lesson .ltag {
+    flex: 0 0 auto; font-family: var(--sans); font-size: 9.5px; font-weight: 700; letter-spacing: .06em;
+    padding: 2px 7px; border-radius: var(--r-pill); margin-top: 1px; text-transform: uppercase;
+    background: var(--panel2); color: var(--muted);
+  }
+  .lesson .ltag.WIN { background: var(--green-soft); color: var(--green); box-shadow: inset 0 0 0 1px rgba(46,230,166,.25); }
+  .lesson .ltag.LOSS { background: var(--red-soft); color: var(--red); box-shadow: inset 0 0 0 1px rgba(255,84,112,.25); }
+  .lesson .ltag.PIN { background: rgba(255,138,61,.16); color: var(--orange); }
+  .lesson .ltxt { font-family: var(--mono); font-size: 11.5px; color: var(--text); line-height: 1.45; word-break: break-word; min-width: 0; }
+  .lesson .lago { color: var(--muted-2); font-size: 10px; margin-left: 6px; white-space: nowrap; }
+  .learn-stats { color: var(--muted); font-family: var(--mono); font-size: 10.5px; font-weight: 400; letter-spacing: 0; text-transform: none; margin-left: 6px; }
+
   .filters { display: flex; gap: 6px; flex-wrap: wrap; padding: 9px 16px; border-bottom: 1px solid var(--border-soft); }
   .chip {
     font-family: var(--sans); font-size: 10.5px; font-weight: 500; letter-spacing: .02em;
-    padding: 2px 9px; border-radius: 20px; border: 1px solid var(--border-soft);
-    background: var(--panel2); cursor: pointer; color: var(--muted); user-select: none;
+    padding: 3px 10px; border-radius: 20px; border: 1px solid var(--border-soft);
+    background: #14172a; cursor: pointer; color: var(--muted); user-select: none;
+    -webkit-appearance: none; appearance: none; text-align: center; line-height: 1.5;
     transition: border-color .15s, color .15s, background .15s;
   }
-  .chip:hover { border-color: var(--muted); }
-  .chip.on { color: var(--text); background: rgba(216,161,58,.08); border-color: rgba(216,161,58,.4); }
+  .chip:hover { border-color: var(--muted); color: var(--text); }
+  .chip:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+  .chip-more { color: var(--muted-2) !important; font-style: italic; }
+  .chip.on {
+    color: #fff;
+    background: rgba(139,92,246,.18);
+    border-color: rgba(139,92,246,.5);
+  }
 
   .empty {
     padding: 34px 16px; text-align: center; color: var(--muted-2);
-    font-family: var(--serif); font-style: italic; font-size: 14px; font-weight: 400;
+    font-family: var(--serif); font-size: 15px; font-weight: 400; letter-spacing: -.005em;
   }
 
   /* ─── Toast ─────────────────────────────────────────────────────────────── */
   .toast {
     position: fixed; bottom: 18px; right: 18px; z-index: 50;
-    background: linear-gradient(180deg, var(--panel2), var(--panel));
-    border: 1px solid var(--border); border-left: 2px solid var(--gold);
-    padding: 10px 15px; border-radius: var(--r-pill);
+    background: #0c0e18;
+    border: 1px solid var(--border);
+    padding: 11px 16px; border-radius: var(--r-pill);
     font-family: var(--sans); font-size: 12px; color: var(--text);
-    box-shadow: 0 18px 40px -20px rgba(0,0,0,.9);
+    box-shadow: 0 14px 36px -18px rgba(0,0,0,.8);
     opacity: 0; transform: translateY(6px); transition: opacity .3s, transform .3s;
   }
   .toast.show { opacity: 1; transform: translateY(0); }
 
-  /* ─── Load reveal (orchestrated, once) ──────────────────────────────────── */
-  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-  @keyframes markPulse { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
-  @keyframes livePulse {
-    0%,100% { box-shadow: 0 0 0 0 rgba(239,111,111,.0); }
-    50%     { box-shadow: 0 0 0 4px rgba(239,111,111,.10), 0 0 14px rgba(239,111,111,.25); }
-  }
-  main > .card, main > .grid { animation: rise .5s cubic-bezier(.2,.7,.2,1) both; }
-  main > .card:nth-child(2) { animation-delay: .05s; }
-  main > .grid:nth-child(2) { animation-delay: .10s; }
-  main > .grid:nth-child(3) { animation-delay: .15s; }
-  main > *:nth-child(4) { animation-delay: .20s; }
+  /* atmosphere + decorative motion removed — content renders immediately (calm, no entrance reflex) */
+
 
   /* ─── Responsive (tablet → phone) ───────────────────────────────────────── */
   @media (max-width: 760px) {
@@ -325,7 +336,6 @@
     .kpi .val { font-size: 15px; }
     .kpi.hero { flex: 1 1 100%; }
     .kpi.hero .val { font-size: 24px; }
-    .kpi.hero::after { right: 60%; }
     .card > h2 { padding: 10px 13px; font-size: 10.5px; }
     #equityWrap { padding: 12px 13px 8px; }
     #equity svg { height: 140px; }
@@ -351,9 +361,10 @@
   .cfg-modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex;
     align-items: center; justify-content: center; z-index: 50; padding: 20px; }
   .cfg-modal[hidden] { display: none; }
-  .cfg-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-card);
+  .cfg-card { background: #0c0e18;
+    border: 1px solid var(--border); border-radius: var(--r-card);
     width: min(740px, 100%); max-height: 88vh; display: flex; flex-direction: column;
-    box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+    box-shadow: 0 24px 70px rgba(0,0,0,.6); }
   .cfg-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px;
     border-bottom: 1px solid var(--border); font-size: 15px; color: var(--text); }
   .cfg-err { margin: 10px 18px 0; padding: 8px 12px; background: var(--red-soft); border: 1px solid var(--red);
@@ -399,6 +410,26 @@
   .cfg-frow input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
   .cfg-hint { flex-basis: 100%; margin: 0 0 2px 228px; font-size: 11px; color: var(--muted); font-family: var(--mono); }
 
+  /* ─── Danger confirmation gate (go-live / mainnet) ──────────────────────── */
+  .danger-gate {
+    position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.6); padding: 20px; opacity: 0; transition: opacity .18s;
+  }
+  .danger-gate.show { opacity: 1; }
+  .danger-card {
+    background: #0c0e18; border: 1px solid var(--red); border-radius: var(--r-card);
+    width: min(480px, 100%); padding: 20px; box-shadow: 0 24px 70px rgba(0,0,0,.6);
+  }
+  .dg-title { font-family: var(--serif); font-size: 19px; font-weight: 700; color: var(--red); letter-spacing: -.01em; }
+  .dg-risk { margin: 10px 0 12px; font-size: 13.5px; color: var(--text); line-height: 1.5; }
+  .dg-points { margin: 0 0 18px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .dg-points li { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-left: 14px; position: relative; }
+  .dg-points li::before { content: "·"; position: absolute; left: 4px; color: var(--muted-2); }
+  .dg-acts { display: flex; gap: 8px; justify-content: flex-end; }
+  .dg-confirm { color: #fff; background: var(--red); border-color: var(--red); }
+  .dg-confirm:hover { color: #fff; background: #e64560; border-color: #e64560; }
+  .dg-confirm:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+
   /* ─── Responsive: config modal on small screens ─────────────────────────── */
   @media (max-width: 640px) {
     .cfg-modal { padding: 0; align-items: flex-end; }
@@ -431,7 +462,7 @@
 <header class="topbar">
   <div class="masthead">
     <div class="brand">
-      <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.2l2.7 7.6 7.6 2.7-7.6 2.7L12 22.8l-2.7-7.6L1.7 12.5l7.6-2.7z"/></svg>
+      <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="markGrad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#a78bfa"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><path d="M12 1.2l2.7 7.6 7.6 2.7-7.6 2.7L12 22.8l-2.7-7.6L1.7 12.5l7.6-2.7z"/></svg>
       <span class="name">Marodian</span>
       <small>autonomous futures desk</small>
     </div>
@@ -441,13 +472,18 @@
     </div>
   </div>
   <div class="kpis" id="kpis">
-    <div class="kpi hero"><div class="label">Equity</div><div class="val num" id="kEquity">—</div></div>
-    <div class="kpi"><div class="label">Balance</div><div class="val num" id="kBalance">—</div></div>
-    <div class="kpi"><div class="label">Margin Used</div><div class="val num" id="kMargin">—</div></div>
+    <div class="kpi hero">
+      <div class="label">Equity</div>
+      <div class="val num" id="kEquity">—</div>
+      <div class="hero-sub">
+        <span><i>Balance</i><b id="kBalance" class="num">—</b></span>
+        <span><i>Margin</i><b id="kMargin" class="num">—</b></span>
+        <span><i>Realized</i><b id="kRealized" class="num">—</b></span>
+      </div>
+    </div>
     <div class="kpi"><div class="label">Return</div><div class="val num" id="kReturn">—</div></div>
     <div class="kpi"><div class="label">Open</div><div class="val num" id="kOpen">—</div></div>
     <div class="kpi"><div class="label">Win Rate</div><div class="val num" id="kWin">—</div></div>
-    <div class="kpi"><div class="label">Realized</div><div class="val num" id="kRealized">—</div></div>
   </div>
 </header>
 
@@ -471,6 +507,11 @@
     </div>
   </div>
 
+  <div class="card" id="learnCard">
+    <h2>Learning <span class="count" id="learnCount">0</span><span class="learn-stats" id="learnStats"></span></h2>
+    <div class="card-body scroll" id="learnBody" style="max-height:340px;"><div class="empty">No lessons yet.</div></div>
+  </div>
+
   <div class="card">
     <h2>Agent Activity Log <span class="count" id="logCount">0</span></h2>
     <div class="filters" id="filters"></div>
@@ -491,9 +532,9 @@
 
 <div class="toast" id="toast"></div>
 
-<div id="cfgModal" class="cfg-modal" hidden>
+<div id="cfgModal" class="cfg-modal" role="dialog" aria-modal="true" aria-labelledby="cfgTitle" hidden>
   <div class="cfg-card">
-    <div class="cfg-head"><span>⚙ Configuration</span><button class="btn" id="cfgClose" title="Close">✕</button></div>
+    <div class="cfg-head"><span id="cfgTitle">⚙ Configuration</span><button class="btn" id="cfgClose" title="Close" aria-label="Close configuration">✕</button></div>
     <div id="cfgErr" class="cfg-err" hidden></div>
     <div class="cfg-tabs">
       <button class="cfg-tab active" data-tab="uc">user-config.json</button>
@@ -554,6 +595,7 @@ let lastLogTs = null;
 let lastPositionsAt = null;   // epoch ms of last successful /api/positions fetch
 let LOG_CAP = 600;
 let activeCats = new Set();   // empty = show all
+let _chipsExpanded = false;   // log-filter chips: show first 4, fold the rest behind "more"
 
 // ─── KPI / overview ────────────────────────────────────────────────────────
 async function pollOverview() {
@@ -596,19 +638,19 @@ async function pollPositions() {
     $("posCount").textContent = rows.length;
     const body = $("posBody");
     if (!rows.length) { body.innerHTML = '<div class="empty">No open positions.</div>'; return; }
-    const html = `<table><thead><tr>
-      <th class="l">Symbol</th><th>Side</th><th>Lev</th><th>Entry</th><th>Mark</th>
+    const html = `<table class="pos-table"><thead><tr>
+      <th class="l col-sym">Symbol</th><th>Side</th><th>Lev</th><th>Entry</th><th>Mark</th>
       <th>PnL %</th><th>PnL $</th><th>Liq dist</th><th>Peak</th><th>Age</th><th class="l">SL / TP</th>
     </tr></thead><tbody>${rows.map((p) => `
       <tr>
-        <td class="l sym">${esc(p.symbol)}</td>
+        <td class="l sym col-sym">${esc(p.symbol)}</td>
         <td><span class="side ${p.side}">${esc(p.side)}</span></td>
         <td class="num">${p.leverage}x</td>
         <td class="num">${fmt(p.entry_price)}</td>
         <td class="num">${fmt(p.mark_price)}</td>
         <td class="num ${cls(p.pnl_pct)}">${pct(p.pnl_pct)}</td>
         <td class="num ${cls(p.unrealized_pnl_usd)}">${money(p.unrealized_pnl_usd)}</td>
-        <td class="num ${p.liquidation_distance_pct != null && p.liquidation_distance_pct <= 15 ? "neg" : ""}">${p.liquidation_distance_pct != null ? fmt(p.liquidation_distance_pct, 1) + "%" : "—"}</td>
+        <td class="num">${p.liquidation_distance_pct == null ? "—" : (p.liquidation_distance_pct <= 15 ? `<span class="liq-warn" title="Nearing liquidation">⚠ ${fmt(p.liquidation_distance_pct, 1)}%</span>` : fmt(p.liquidation_distance_pct, 1) + "%")}</td>
         <td class="num">${p.peak_pnl_pct != null ? fmt(p.peak_pnl_pct, 1) + "%" : "—"}${p.trailing_active ? ' <span class="pill" style="color:var(--yellow)">trail</span>' : ""}</td>
         <td class="num">${p.age_minutes != null ? p.age_minutes + "m" : "—"}</td>
         <td class="l muted num">${fmt(p.stop_loss_price)} / ${fmt(p.take_profit_price)}</td>
@@ -659,8 +701,15 @@ function drawEquity(trades) {
   const zeroY = Y(0);
   const line = pts.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(" ");
   const area = `${line} L ${X(pts.length - 1).toFixed(1)} ${zeroY} L ${X(0).toFixed(1)} ${zeroY} Z`;
-  const stroke = bal >= 0 ? "var(--green)" : "var(--red)";
-  const fill = bal >= 0 ? "rgba(46,230,166,.14)" : "rgba(255,92,122,.14)";
+  const up = bal >= 0;
+  const stroke = up ? "var(--green)" : "var(--red)";
+  const fill = up ? "rgba(46,230,166,.14)" : "rgba(255,92,122,.14)";
+  const zeroLabel = bal === 0 ? "— break-even"
+    : (up ? "▲ net profit " : "▼ net loss ") + money(bal);
+  const eqZero = document.querySelector(".eq-caption .eq-zero");
+  if (eqZero) eqZero.textContent = zeroLabel;
+  wrap.setAttribute("role", "img");
+  wrap.setAttribute("aria-label", "Cumulative realized PnL curve, " + (bal === 0 ? "break even" : (up ? "profit " : "loss ") + money(bal)));
   wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
     <line x1="0" y1="${zeroY}" x2="${W}" y2="${zeroY}" stroke="var(--border)" stroke-dasharray="3 4" />
     <path d="${area}" fill="${fill}" />
@@ -723,21 +772,45 @@ function refreshChips(cats) {
   const known = new Set([...f.querySelectorAll(".chip")].map((c) => c.dataset.cat));
   for (const c of cats) {
     if (known.has(c)) continue;
-    const chip = document.createElement("span");
+    const chip = document.createElement("button");
+    chip.type = "button";
     chip.className = "chip";
     chip.dataset.cat = c;
     chip.textContent = c;
     chip.style.color = catColor(c);
-    chip.onclick = () => {
-      if (activeCats.has(c)) { activeCats.delete(c); chip.classList.remove("on"); }
+    chip.title = "Filter: " + c;
+    chip.setAttribute("aria-pressed", "false");
+    chip.addEventListener("click", () => {
+      const on = activeCats.has(c);
+      if (on) { activeCats.delete(c); chip.classList.remove("on"); }
       else { activeCats.add(c); chip.classList.add("on"); }
+      chip.setAttribute("aria-pressed", String(!on));
       // re-apply filter to existing rows
       for (const row of $("logBody").children) {
         row.style.display = activeCats.size && !activeCats.has(row.dataset.cat) ? "none" : "";
       }
-    };
+    });
     f.appendChild(chip);
+    _layoutChips();
   }
+}
+
+function _layoutChips() {
+  const f = $("filters");
+  const chips = [...f.querySelectorAll(".chip:not(.chip-more)")];
+  const overflow = chips.length > 4 ? chips.slice(4) : [];
+  chips.forEach((c, i) => { c.style.display = i < 4 || _chipsExpanded ? "" : "none"; });
+  let more = f.querySelector(".chip-more");
+  if (overflow.length) {
+    if (!more) {
+      more = document.createElement("button");
+      more.type = "button"; more.className = "chip chip-more"; more.title = "Show all categories";
+      more.addEventListener("click", () => { _chipsExpanded = !_chipsExpanded; _layoutChips(); });
+    }
+    f.append(more); // keep "more" last
+    more.textContent = _chipsExpanded ? "− less" : "+" + overflow.length + " more";
+    more.setAttribute("aria-expanded", String(_chipsExpanded));
+  } else if (more) { more.remove(); }
 }
 
 // ─── Decisions + actions ───────────────────────────────────────────────────
@@ -790,12 +863,41 @@ async function pollActions() {
 
 // ─── Refresh control ───────────────────────────────────────────────────────
 let timers = [];
+// ─── Learning loop (lessons feed + W/L stats) ──────────────────────────────
+async function pollLearning() {
+  try {
+    const d = await fetchJSON("/api/learning");
+    $("learnCount").textContent = d.total ?? 0;
+    const s = d.stats || {};
+    $("learnStats").textContent = s.closed ? `${s.wins}W / ${s.losses}L · ${money(s.realized)}` : "";
+    const body = $("learnBody");
+    const items = d.lessons || [];
+    if (!items.length) {
+      const e = document.createElement("div"); e.className = "empty";
+      e.textContent = "No lessons yet — a WIN/LOSS lesson is logged for every closed position.";
+      body.replaceChildren(e); return;
+    }
+    body.replaceChildren();
+    for (const l of items.slice(0, 30)) {
+      const tags = l.tags || [];
+      const tag = tags.includes("LOSS") ? "LOSS" : tags.includes("WIN") ? "WIN" : (tags[0] || "NOTE");
+      const row = document.createElement("div"); row.className = "lesson";
+      if (l.pinned) { const p = document.createElement("span"); p.className = "ltag PIN"; p.textContent = "📌 pinned"; row.append(p); }
+      const t = document.createElement("span"); t.className = "ltag " + tag; t.textContent = tag; row.append(t);
+      const txt = document.createElement("span"); txt.className = "ltxt"; txt.textContent = l.text;
+      const ag = document.createElement("span"); ag.className = "lago"; ag.textContent = ago(l.created_at);
+      txt.append(ag); row.append(txt);
+      body.append(row);
+    }
+  } catch (e) { /* transient */ }
+}
+
 function startPolling() {
   const run = (fn, ms) => setInterval(fn, ms);
-  pollOverview(); pollPositions(); pollTrades(); pollLog(); pollDecisions(); pollActions();
+  pollOverview(); pollPositions(); pollTrades(); pollLog(); pollDecisions(); pollActions(); pollLearning();
   timers = [
     run(pollOverview, 2000), run(pollPositions, 2000), run(pollTrades, 2000),
-    run(pollLog, 3000), run(pollDecisions, 10000), run(pollActions, 10000),
+    run(pollLog, 3000), run(pollDecisions, 10000), run(pollActions, 10000), run(pollLearning, 10000),
   ];
 }
 let toastT = null;
@@ -834,14 +936,28 @@ let _cfgLoaded = null;
 let _cfgToggles = {}; // env-key -> new value, only for toggles the user changed
 function _cfgErr(msg) { const e = cfgEl("cfgErr"); e.textContent = msg || ""; e.hidden = !msg; }
 
-function recordToggle(t, newVal, revert) {
+async function recordToggle(t, newVal, revert) {
   if (t.danger && String(newVal) === String(t.danger)) {
-    const msg = t.key === "TESTNET"
-      ? "Switch TESTNET off → MAINNET (real funds / real network). Needs restart. Continue?"
-      : t.key === "TRADE_MODE"
-      ? "Switch to LIVE trading (real orders). Needs restart. Continue?"
-      : `Set ${t.key}=${newVal}? Needs restart. Continue?`;
-    if (!window.confirm(msg)) { revert(); return; }
+    const live = t.key === "TRADE_MODE";
+    const mainnet = t.key === "TESTNET";
+    const evidence = [
+      "Current mode: " + (cfgEl("kMode").textContent || "—"),
+      "Realized PnL: " + (cfgEl("kRealized").textContent || "—"),
+      "Win rate: " + (cfgEl("kWin").textContent || "—"),
+      "Open positions: " + (cfgEl("kOpen").textContent || "—"),
+    ];
+    const ok = await confirmDanger({
+      title: live ? "Switch to LIVE trading?" : mainnet ? "Switch to MAINNET?" : `Set ${t.key} = ${newVal}?`,
+      risk: live
+        ? "Real orders with real money will be placed once the agent restarts. Paper mode (no real orders) ends."
+        : mainnet
+        ? "TESTNET off means the production network: real funds, real fills, real liquidations."
+        : `This changes ${t.key}.`,
+      points: evidence.concat(["Requires a restart to take effect.", "Revert by toggling back before saving."]),
+      confirmText: live ? "Confirm — go LIVE" : mainnet ? "Confirm — MAINNET" : "Confirm change",
+      destructive: live || mainnet,
+    });
+    if (!ok) { revert(); return; }
   }
   _cfgToggles[t.key] = newVal;
 }
@@ -870,9 +986,9 @@ function renderToggles(toggles) {
       const track = document.createElement("span"); track.className = "track";
       const curText = () => inp.checked ? (t.kind === "bool" ? "on" : t.on) : (t.kind === "bool" ? "off" : t.off);
       const stateEl = document.createElement("b"); stateEl.className = "cfg-tstate"; stateEl.textContent = curText();
-      inp.addEventListener("change", () => {
+      inp.addEventListener("change", async () => {
         const nv = inp.checked ? onVal : offVal;
-        recordToggle(t, nv, () => { inp.checked = !inp.checked; });
+        await recordToggle(t, nv, () => { inp.checked = !inp.checked; });
         stateEl.textContent = curText();
       });
       sw.append(inp, track); lab.append(sw, stateEl);
@@ -976,8 +1092,62 @@ function cfgUcMode(name) {
   showUcMode(name);
 }
 
+const _CFG_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+let _cfgLastFocus = null;
+function closeCfgModal() {
+  cfgEl("cfgModal").hidden = true;
+  if (_cfgLastFocus && _cfgLastFocus.focus) _cfgLastFocus.focus();
+}
+function _cfgTrap(e) {
+  if (e.key !== "Tab") return;
+  const m = cfgEl("cfgModal");
+  const f = [...m.querySelectorAll(_CFG_FOCUSABLE)].filter((el) => el.offsetParent !== null);
+  if (f.length < 2) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+// Branded danger confirmation (replaces native confirm() for irreversible toggles).
+// Pulls on-screen evidence so go-live / mainnet decisions carry the paper track
+// record, per PRODUCT.md "deliberate, warned, and surrounded by evidence".
+function confirmDanger({ title, risk, points, confirmText, destructive }) {
+  return new Promise((resolve) => {
+    const gate = document.createElement("div");
+    gate.className = "danger-gate";
+    gate.setAttribute("role", "alertdialog");
+    gate.setAttribute("aria-modal", "true");
+    gate.setAttribute("aria-labelledby", "dgTitle");
+    const card = document.createElement("div"); card.className = "danger-card";
+    const h = document.createElement("div"); h.className = "dg-title"; h.id = "dgTitle"; h.textContent = title;
+    const rp = document.createElement("p"); rp.className = "dg-risk"; rp.textContent = risk;
+    const ul = document.createElement("ul"); ul.className = "dg-points";
+    for (const p of points) { const li = document.createElement("li"); li.textContent = p; ul.append(li); }
+    const acts = document.createElement("div"); acts.className = "dg-acts";
+    const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "btn"; cancel.textContent = "Cancel";
+    const confirmB = document.createElement("button"); confirmB.type = "button";
+    confirmB.className = destructive ? "btn dg-confirm" : "btn"; confirmB.textContent = confirmText;
+    acts.append(confirmB, cancel);
+    card.append(h, rp, ul, acts);
+    gate.append(card);
+    document.body.append(gate);
+    requestAnimationFrame(() => { gate.classList.add("show"); cancel.focus(); });
+    const onKey = (e) => { if (e.key === "Escape") done(false); };
+    function done(v) {
+      document.removeEventListener("keydown", onKey);
+      gate.remove();
+      cfgEl("cfgClose")?.focus();
+      resolve(v);
+    }
+    cancel.addEventListener("click", () => done(false));
+    confirmB.addEventListener("click", () => done(true));
+    document.addEventListener("keydown", onKey);
+  });
+}
+
 async function openCfgModal() {
+  _cfgLastFocus = document.activeElement;
   cfgEl("cfgModal").hidden = false;
+  cfgEl("cfgClose")?.focus();
   cfgShowTab("uc");
   _cfgToggles = {};
   _cfgErr("");
@@ -1038,7 +1208,7 @@ async function saveCfgModal() {
     if (_cfgUcMode === "fields") syncUcFieldsToObj();
     await fetchPOST("/api/config/save", { userConfigRaw: cfgEl("cfgUc").value, envEdits });
     btn.textContent = "✓ Saved — reloaded";
-    setTimeout(() => { cfgEl("cfgModal").hidden = true; btn.textContent = orig; btn.disabled = false; if (typeof pollOverview === "function") pollOverview(); }, 1000);
+    setTimeout(() => { closeCfgModal(); btn.textContent = orig; btn.disabled = false; if (typeof pollOverview === "function") pollOverview(); }, 1000);
   } catch (e) { _cfgErr(e.message); btn.textContent = orig; btn.disabled = false; }
 }
 function cfgShowTab(name) {
@@ -1048,9 +1218,10 @@ function cfgShowTab(name) {
 document.querySelectorAll(".cfg-tab").forEach((b) => b.addEventListener("click", () => cfgShowTab(b.dataset.tab)));
 document.querySelectorAll(".cfg-subtab").forEach((b) => b.addEventListener("click", () => cfgUcMode(b.dataset.ucmode)));
 cfgEl("editCfgBtn")?.addEventListener("click", openCfgModal);
-cfgEl("cfgClose")?.addEventListener("click", () => { cfgEl("cfgModal").hidden = true; });
+cfgEl("cfgClose")?.addEventListener("click", closeCfgModal);
 cfgEl("cfgSave")?.addEventListener("click", saveCfgModal);
-cfgEl("cfgModal")?.addEventListener("click", (e) => { if (e.target.id === "cfgModal") cfgEl("cfgModal").hidden = true; });
+cfgEl("cfgModal")?.addEventListener("click", (e) => { if (e.target.id === "cfgModal") closeCfgModal(); });
+cfgEl("cfgModal")?.addEventListener("keydown", (e) => { if (e.key === "Escape") closeCfgModal(); else _cfgTrap(e); });
 
 </script>
 </body>

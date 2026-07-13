@@ -30,7 +30,7 @@ import { log } from "./src/core/logger.js";
 import { getAccount, getBalanceView, getOpenPositionsMarked, isPaperMode } from "./src/trading/paper-trading.js";
 import { getStateSummary, getTrackedPositions } from "./src/core/state.js";
 import { getRecentDecisions } from "./src/memory/decision-log.js";
-import { getPerformanceHistory } from "./src/strategy/lessons.js";
+import { getPerformanceHistory, listLessons } from "./src/strategy/lessons.js";
 
 const HTML_FILE = repoPath("dashboard.html");
 const LOG_DIR = repoPath("logs");
@@ -323,6 +323,25 @@ function apiDecisions() {
 }
 
 /**
+ * The learning loop, surfaced. lessons.json holds the textual WIN/LOSS lesson
+ * logged for every closed position (the "self-improving edge" per PRODUCT.md)
+ * plus the canonical performance history. Read-only; mirrors apiTrades' source.
+ */
+function apiLearning() {
+  const { total, lessons } = listLessons();
+  const recent = lessons.slice(0, 30).map((l) => ({
+    id: l.id, text: l.text, tags: l.tags || [], pinned: !!l.pinned, created_at: l.created_at,
+  }));
+  const { performance } = getPerformanceHistory({ limit: 100000 });
+  const wins = performance.filter((p) => (p.pnl_pct ?? 0) > 0).length;
+  return {
+    ...currentModeInfo(), total, lessons: recent,
+    stats: { closed: performance.length, wins, losses: performance.length - wins,
+             realized: performance.reduce((s, p) => s + (p.pnl_usd || 0), 0) },
+  };
+}
+
+/**
  * Hot-reload the BOT's config from the dashboard. The bot runs as a separate
  * process (PM2: `marodian`), so reloading this dashboard's own config copy
  * wouldn't reach it — we signal the bot's PID (written to marodian.pid at boot)
@@ -549,6 +568,7 @@ async function route(req, res) {
       case "/api/positions": return sendJson(res, 200, await apiPositions());
       case "/api/trades": return sendJson(res, 200, apiTrades());
       case "/api/decisions": return sendJson(res, 200, apiDecisions());
+      case "/api/learning": return sendJson(res, 200, apiLearning());
       case "/api/log": return sendJson(res, 200, apiLog(q));
       case "/api/actions": return sendJson(res, 200, apiActions(q));
       case "/api/health": return sendJson(res, 200, { ok: true, ...currentModeInfo() });
