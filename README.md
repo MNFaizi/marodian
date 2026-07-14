@@ -70,46 +70,104 @@ Go live only when ready: set `TRADE_MODE=live` (the agent warns on boot and noti
 
 ---
 
-## Requirements
-- Node.js 18+
-- API key + secret for your chosen exchange with **Futures / Linear** permission
-  (read-only is fine in paper mode; never enable withdrawals):
-  - **Binance** — enable the *Futures* permission on the key.
-  - **Bybit** — a key on a Unified Trade Account (UTA); `BYBIT_ACCOUNT_TYPE=UNIFIED` by default.
-- An OpenAI-compatible LLM endpoint (`LLM_BASE_URL` + `LLM_API_KEY` + `LLM_MODEL`).
+## Quick start — from zero to a running bot
 
-## Setup
+Three things, in order: an **LLM brain** (9Router), an **exchange** (Binance or Bybit),
+then **Marodian** itself.
+
+> **Requirements:** Node.js 18+; an exchange API key with **Futures / Linear** permission
+> (read-only is fine in paper mode; never enable withdrawals); any **OpenAI-compatible** LLM
+> endpoint.
+
+### 1. Set up 9Router (the LLM brain)
+
+[9Router](https://github.com/decolua/9router) is a local proxy that exposes 40+ providers
+(free/cheap Claude, GPT, Gemini) behind a single OpenAI-compatible endpoint. Marodian's
+`.env` points at it by default.
+
+Install and run it — the dashboard opens at <http://localhost:20128>:
+
+```bash
+# Option A — npm (desktop)
+npm install -g 9router
+9router                      # or: npx 9router   (flags: --no-browser, --port 8080, --skip-update)
+
+# Option B — Docker (VPS / always-on)
+docker run -d --name 9router -p 20128:20128 \
+  -v "$HOME/.9router:/app/data" -e DATA_DIR=/app/data \
+  decolua/9router:latest
+```
+
+In the 9Router dashboard (**Providers → Connect**):
+
+1. Connect a provider — **Kiro AI** (free Claude, unlimited) or **OpenCode Free** (no auth)
+   need no signup; or add your own (OpenAI, Anthropic, OpenRouter, …).
+2. Copy the **endpoint API key** shown in the dashboard — you'll paste it into Marodian's `.env`.
+3. Pick a **model that supports tool/function calling** (Marodian's ReAct loop depends on it),
+   e.g. `kr/claude-sonnet-4.5`, `glm/glm-5.1`, `cc/claude-opus-4-7`.
+
+Leave 9Router running. Sanity-check it:
+`curl http://localhost:20128/v1/models -H "Authorization: Bearer <your-9router-key>"`.
+
+<details><summary>Don't want 9Router? Alternatives</summary>
+
+Any OpenAI-compatible endpoint works — set `LLM_BASE_URL` + `LLM_API_KEY` + `LLM_MODEL`:
+
+- **OpenRouter** — `OPENROUTER_API_KEY=sk-or-...` alone (baseURL + model default to OpenRouter).
+- **Local** — LM Studio (`http://localhost:1234/v1`, key `lm-studio`) or Ollama.
+
+</details>
+
+### 2. Create exchange API keys
+
+Pick **one** exchange (only one is active at a time):
+
+- **Binance** — create a key with the *Futures* permission enabled.
+- **Bybit** — create a key on a Unified Trade Account (UTA); `BYBIT_ACCOUNT_TYPE=UNIFIED`.
+
+Read-only is fine while in paper mode. **Never enable withdrawals.**
+
+### 3. Install Marodian
+
 ```bash
 cd marodian
 npm install
-cp .env.example .env            # then edit .env: pick EXCHANGE + set API keys + LLM
+cp .env.example .env                          # then edit it (next step)
 cp user-config.example.json user-config.json   # optional: tune risk/screening
 ```
 
-`.env` essentials (see `.env.example` for the full commented template):
+> Prefer no manual `cp`? Launch the dashboard (`npm run dashboard`, step 6) and it will
+> auto-seed `.env` from your inputs on first run.
+
+### 4. Configure `.env`
+
+Open `.env` and set (see `.env.example` for the full commented template):
 
 ```env
-EXCHANGE=bybit                       # binance (default) | bybit
-API_KEY=...                          # generic; works for either exchange
+# --- exchange (one active at a time) ---
+EXCHANGE=bybit                        # binance (default) | bybit
+API_KEY=...                           # generic; works for either exchange
 API_SECRET=...
-# Or exchange-specific names (generic API_KEY/API_SECRET take precedence if set):
-#   BINANCE_API_KEY=...     BINANCE_API_SECRET=...
-#   BYBIT_API_KEY=...       BYBIT_API_SECRET=...
+TESTNET=false                         # universal; applies to the active exchange
+BYBIT_ACCOUNT_TYPE=UNIFIED            # Bybit only: UNIFIED | CONTRACT
 
-TRADE_MODE=paper                     # paper (default, no real orders) | live
-TESTNET=false                        # universal; applies to the active exchange
-BYBIT_ACCOUNT_TYPE=UNIFIED           # Bybit only: UNIFIED | CONTRACT
+# --- trade mode ---
+TRADE_MODE=paper                      # paper (default, no real orders) | live
 
-# OpenAI-compatible LLM. Simplest path: OPENROUTER_API_KEY alone (baseURL + model
-# default to OpenRouter). Or set LLM_BASE_URL + LLM_API_KEY + LLM_MODEL for any endpoint.
-OPENROUTER_API_KEY=sk-or-...
+# --- LLM = 9Router from step 1 ---
+LLM_BASE_URL=http://localhost:20128/v1
+LLM_API_KEY=<paste 9Router endpoint key>
+LLM_MODEL=kr/claude-sonnet-4.5        # any tool-calling model
 
-# TELEGRAM_BOT_TOKEN=...             # optional
+# TELEGRAM_BOT_TOKEN=...              # optional
 # TELEGRAM_CHAT_ID=...
 ```
 
-Optionally tune risk/screening in `user-config.json` (copied above; any field can also go
-here instead of `.env`; `.env` wins on conflicts):
+Generic `API_KEY`/`API_SECRET` work for either exchange; per-exchange
+`BINANCE_API_KEY` / `BYBIT_API_KEY` are legacy fallbacks. Any field can also live in
+`user-config.json` — `.env` wins on conflicts.
+
+Optionally tune risk/screening in `user-config.json` (copied in step 3):
 
 ```json
 { "exchange": "bybit", "tradeMode": "paper", "testnet": false,
@@ -118,13 +176,28 @@ here instead of `.env`; `.env` wins on conflicts):
   "maxPositions": 3, "marginType": "ISOLATED", "serverSideStopLoss": true }
 ```
 
-## Run
+### 5. Verify
+
+```bash
+node cli.js balance        # real balances → your exchange keys work
+node cli.js candidates     # sensible scored symbols → screening + LLM work
+```
+
+### 6. Run
+
 ```bash
 npm run dev       # paper mode (forces TRADE_MODE=paper) — autonomous agent + REPL
 npm start         # honors .env: paper unless TRADE_MODE=live (warns loudly on boot)
+npm run dashboard # monitoring + control UI at http://127.0.0.1:8080 (DASHBOARD_PORT / DASHBOARD_TOKEN)
 ```
 
 REPL commands: `/status` `/positions` `/candidates` `/screen` `/manage` `/stop`, or free-form chat.
+
+The boot log confirms your wiring, e.g.:
+`Marodian starting — 🟡 PAPER (virtual ledger, no real orders) | bybit mainnet | screen kr/claude-sonnet-4.5`
+
+When you're ready to trade real money, follow the [Live-readiness checklist](#live-readiness-checklist)
+and set `TRADE_MODE=live` last.
 
 ## CLI (JSON output, every tool)
 ```bash
