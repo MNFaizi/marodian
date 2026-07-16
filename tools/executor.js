@@ -29,7 +29,7 @@ import { getPerformanceHistory, addLesson, listLessons, pinLesson, unpinLesson, 
 import { listStrategies, getStrategy, addStrategy, removeStrategy, setActiveStrategy } from "../src/strategy/strategy-library.js";
 import { addToBlacklist, removeFromBlacklist, listBlacklist } from "../src/memory/symbol-blacklist.js";
 import { setPositionInstruction } from "../src/core/state.js";
-import { equityFromWalletAndPositions, shouldBlockNewOpen, recordOpen } from "../src/core/daily-goal.js";
+import { equityFromWalletAndPositions, getDailyGoalView, isBlockStatus, recordOpen } from "../src/core/daily-goal.js";
 import { getRecentDecisions } from "../src/memory/decision-log.js";
 
 const USER_CONFIG_PATH = repoPath("user-config.json");
@@ -67,17 +67,23 @@ async function runSafetyChecks(name, args = {}) {
     }
 
     // Compounding mode: resolve live EQUITY (wallet + unrealized PnL) once from
-    // the balance + positions we already fetched, then gate on it AND size off it.
-    const equity = config.compounding?.enabled
-      ? equityFromWalletAndPositions(bal, pos?.positions || [])
-      : null;
+    // the balance + positions we already fetched, then gate on the daily goal and
+    // size off it. Off-path leaves equity null and skips the gate entirely.
+    const compoundingOn = !!config.compounding?.enabled;
+    const equity = compoundingOn ? equityFromWalletAndPositions(bal, pos?.positions || []) : null;
 
-    // Daily profit-target / max-loss gate. Blocks new opens once the day's equity
-    // reaches the target. No-op when compounding is off. Pass the equity we just
-    // computed so shouldBlockNewOpen doesn't re-fetch the wallet/positions.
-    if (config.compounding?.enabled) {
-      if (await shouldBlockNewOpen({ equityUsd: equity })) {
-        return { blocked: true, reason: "daily target reached — trading paused until next day (compounding)" };
+    // Daily profit-target / max-loss gate. Pass the equity we already hold so the
+    // view is computed without an extra exchange fetch. Wrapped fail-open: if the
+    // check itself errors, proceed rather than silently blocking all opens.
+    if (compoundingOn) {
+      try {
+        const view = await getDailyGoalView({ equityUsd: equity });
+        if (view && isBlockStatus(view.status)) {
+          const why = view.status === "target_hit" ? "daily target reached" : "daily max-loss hit";
+          return { blocked: true, reason: `${why} — trading paused until next day (compounding)` };
+        }
+      } catch (e) {
+        log("warn", `daily-goal gate check failed: ${e.message} — proceed (fail-open)`);
       }
     }
 
