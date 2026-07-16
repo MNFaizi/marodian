@@ -43,7 +43,7 @@ import {
     evolveThresholds,
 } from "./src/strategy/lessons.js";
 import { recordSymbolClose } from "./src/memory/symbol-memory.js";
-import { getDailyGoalView } from "./src/core/daily-goal.js";
+import { getDailyGoalView, equityFromWalletAndPositions } from "./src/core/daily-goal.js";
 import { getDecisionSummary, appendDecision } from "./src/memory/decision-log.js";
 import {
     sendMessage,
@@ -113,7 +113,8 @@ export async function runScreeningCycle({ silent = false } = {}) {
         // Open positions are still managed/exited by the poller — not force-closed.
         if (config.compounding?.enabled) {
             try {
-                const view = await getDailyGoalView();
+                const equity = portfolio ? equityFromWalletAndPositions(portfolio, positions?.positions || []) : undefined;
+                const view = await getDailyGoalView(equity != null ? { equityUsd: equity } : {});
                 if (view && shouldBlockSync(view.status)) {
                     log("screen", `Daily ${view.status} — skip screening (baseline $${view.baseline} → target $${view.target}, now $${view.now_equity})`);
                     appendDecision({

@@ -202,7 +202,7 @@ async function apiOverview() {
   const m = currentModeInfo();
   if (isPaperMode()) {
     let daily_goal = null;
-    try { daily_goal = await getDailyGoalView(); } catch { /* compounding off or unreadable */ }
+    try { daily_goal = await getDailyGoalView({ readOnly: true }); } catch { /* compounding off or unreadable */ }
     return { ...m, account: getAccount(), state: getStateSummary(), stats, daily_goal };
   }
   // Live mode (testnet or mainnet): pull the real exchange wallet/positions and
@@ -246,7 +246,7 @@ async function apiOverview() {
     },
     state: getStateSummary(),
     stats,
-    daily_goal: await getDailyGoalView({ equityUsd: round2(walletBal + unrealized) }).catch(() => null),
+    daily_goal: await getDailyGoalView({ readOnly: true, equityUsd: round2(walletBal + unrealized) }).catch(() => null),
   };
 }
 

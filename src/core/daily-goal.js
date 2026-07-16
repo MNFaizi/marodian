@@ -82,18 +82,18 @@ export function progressPct(equity, baseline, target) {
 }
 
 /**
- * Equity (wallet balance + unrealized PnL), consistent across paper & live.
- * Live /fapi/v2/balance already includes unrealized PnL in margin_balance_usd;
- * paper's margin_balance_usd = balance + margin_used (excludes floating), so add
- * the open positions' unrealized PnL there. Pure.
+ * Equity = wallet balance + unrealized PnL of open positions, consistent across
+ * paper & live. In BOTH modes `margin_balance_usd` is the realized wallet balance
+ * that EXCLUDES floating PnL (paper's is balance+margin_used with no floating;
+ * live's /fapi/v2/balance `balance` is wallet balance excluding unrealized — and
+ * crossUnPnl excludes ISOLATED positions), so summing each open position's
+ * unrealized PnL is the only way to capture floating PnL. Matches dashboard.js's
+ * equity KPI. Pure.
  */
 export function equityFromWalletAndPositions(wallet, positions = []) {
   const walletBal = Number(wallet?.margin_balance_usd) || 0;
-  if (wallet?.paper) {
-    const unreal = positions.reduce((s, p) => s + (Number(p.unrealized_pnl_usd) || 0), 0);
-    return round2(walletBal + unreal);
-  }
-  return round2(walletBal);
+  const unreal = positions.reduce((s, p) => s + (Number(p.unrealized_pnl_usd) || 0), 0);
+  return round2(walletBal + unreal);
 }
 
 // ─── I/O layer ──────────────────────────────────────────────────────────────
@@ -141,10 +141,8 @@ function saveFile(state) {
 /** Live equity (wallet + unrealized PnL). Calls the exchange. */
 export async function getEquityUsd() {
   const wallet = await getWalletBalances();
-  const positions = wallet?.paper
-    ? ((await getMyPositions().catch(() => ({ positions: [] }))).positions || [])
-    : [];
-  return equityFromWalletAndPositions(wallet, positions);
+  const { positions } = await getMyPositions().catch(() => ({ positions: [] }));
+  return equityFromWalletAndPositions(wallet, positions || []);
 }
 
 function cfgValues() {
@@ -164,8 +162,13 @@ function cfgValues() {
  * If the failure spans a day boundary, returns null so the next successful read can
  * roll over; otherwise a prior terminal status (target_hit / max_loss_hit) continues
  * to hold until equity is readable again.
+ *
+ * `readOnly` (default false): when true, evaluate in-memory against the latest file
+ * contents WITHOUT persisting — for callers in a separate process (the dashboard)
+ * that must never clobber the bot's writes. Only the bot (writer) performs
+ * rollover-archival + evaluation + save.
  */
-export async function getDailyGoalView({ equityUsd } = {}) {
+export async function getDailyGoalView({ equityUsd, readOnly = false } = {}) {
   if (!config.compounding?.enabled) return null;
   const cv = cfgValues();
 
@@ -184,21 +187,27 @@ export async function getDailyGoalView({ equityUsd } = {}) {
 
   const state = loadFile();
   const today = dayKeyFor(new Date(), cv.timezone);
-  const { current, rolled, prev } = rollOverIfNeeded(state.current, today, equity, cv);
-  if (rolled && prev) {
-    state.history.unshift({
-      day: prev.day,
-      baseline_equity_usd: prev.baseline_equity_usd,
-      target_equity_usd: prev.target_equity_usd,
-      ending_equity_usd: prev.last_equity_usd,
-      status: prev.status,
-    });
-    state.history = state.history.slice(0, 365);
-  }
+  const { current } = rollOverIfNeeded(state.current, today, equity, cv);
   current.last_equity_usd = round2(equity);
   current.status = evaluateStatus(equity, current);
-  state.current = current;
-  saveFile(state);
+  // Only the bot (writer) persists evaluations + rollovers. Read-only callers
+  // (the dashboard, a separate process) evaluate in-memory against the latest
+  // file contents so they never clobber the bot's writes.
+  if (!readOnly) {
+    const rolled = state.current && state.current.day !== current.day;
+    if (rolled && state.current) {
+      state.history.unshift({
+        day: state.current.day,
+        baseline_equity_usd: state.current.baseline_equity_usd,
+        target_equity_usd: state.current.target_equity_usd,
+        ending_equity_usd: state.current.last_equity_usd,
+        status: state.current.status,
+      });
+      state.history = state.history.slice(0, 365);
+    }
+    state.current = current;
+    saveFile(state);
+  }
   return toView(true, current);
 }
 

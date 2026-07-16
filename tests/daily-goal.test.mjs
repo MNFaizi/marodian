@@ -97,8 +97,8 @@ test("equityFromWalletAndPositions: paper adds unrealized", () => {
   assert.equal(equityFromWalletAndPositions({ paper: true, margin_balance_usd: 25 }, [{ unrealized_pnl_usd: 5 }]), 30);
 });
 
-test("equityFromWalletAndPositions: live uses margin_balance as-is", () => {
-  assert.equal(equityFromWalletAndPositions({ paper: false, margin_balance_usd: 30 }, [{ unrealized_pnl_usd: 5 }]), 30);
+test("equityFromWalletAndPositions: live adds unrealized too", () => {
+  assert.equal(equityFromWalletAndPositions({ paper: false, margin_balance_usd: 30 }, [{ unrealized_pnl_usd: 5 }]), 35);
 });
 
 // ─── I/O layer (Task 5) ─────────────────────────────────────────────────────
@@ -173,5 +173,18 @@ test("dailyMaxLossPct trips max_loss_hit", async () => {
     const v = await getDailyGoalView({ equityUsd: 28 }); // baseline 30 → floor 28.5; 28 < 28.5
     assert.equal(v.status, "max_loss_hit");
     assert.equal(await shouldBlockNewOpen({ equityUsd: 28 }), true);
+  });
+});
+
+test("getDailyGoalView readOnly does not persist", async () => {
+  await withEnabled({}, async (tmp) => {
+    // seed via a writing call
+    await getDailyGoalView({ equityUsd: 31 });
+    assert.ok(fs.existsSync(tmp));
+    const before = JSON.parse(fs.readFileSync(tmp, "utf8"));
+    // a read-only call that would normally save (status change) must NOT write
+    await getDailyGoalView({ equityUsd: 34, readOnly: true });
+    const after = JSON.parse(fs.readFileSync(tmp, "utf8"));
+    assert.deepEqual(after, before); // file untouched by readOnly call
   });
 });
