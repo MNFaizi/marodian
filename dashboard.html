@@ -425,6 +425,10 @@
     margin-bottom: 4px; letter-spacing: .02em; }
   .cfg-group .cfg-hint { margin: 2px 0 8px; }
   .cfg-group .cfg-frow .cfg-k { flex: 0 0 170px; }
+  /* Mode-aware: fields irrelevant to the active sizing mode are dimmed + locked. */
+  .cfg-frow.cfg-ignored { opacity: .4; transition: opacity .15s ease; }
+  .cfg-frow.cfg-ignored input { pointer-events: none; }
+  .cfg-frow.cfg-ignored .cfg-k::after { content: " · inactive"; color: var(--muted-2); font-size: 10px; }
   .cfg-hint { flex-basis: 100%; margin: 0 0 2px 228px; font-size: 11px; color: var(--muted); font-family: var(--mono); }
 
   /* ─── Danger confirmation gate (go-live / mainnet) ──────────────────────── */
@@ -1109,11 +1113,39 @@ function renderCompoundingGroup(v, hint) {
     else { inp.type = "text"; inp.value = val == null ? "" : val; }
     if (f.optional) inp.placeholder = f.kind === "string" ? "UTC" : "default";
     inp.dataset.origStr = JSON.stringify(val); // rendered default — leak detection on save
+    if (f.key === "enabled") inp.addEventListener("change", () => applyCompoundingMode(inp.checked));
     frow.append(inp);
     if (f.hint) { const h = document.createElement("div"); h.className = "cfg-hint"; h.textContent = f.hint; frow.append(h); }
     group.append(frow);
   }
   return group;
+}
+// Reflect the active sizing mode in the Fields view:
+//  • compounding ON  → legacy notional-clamp fields (deployAmountUsd,
+//    maxNotionalPerPosition) are bypassed → dim + lock them.
+//  • compounding OFF → compounding sub-fields (except the Enabled toggle)
+//    don't apply yet → dim + lock them.
+// Toggled live by the Enabled checkbox; also called once after each render.
+function applyCompoundingMode(on) {
+  const box = cfgEl("cfgUcFields");
+  const hasComp = !!box.querySelector('[data-parent="compounding"][data-subkey="enabled"]');
+  const compoundingOn = hasComp && !!on;
+  for (const key of ["deployAmountUsd", "maxNotionalPerPosition"]) {
+    const inp = box.querySelector('.cfg-v[data-key="' + key + '"]');
+    const row = inp && inp.closest ? inp.closest(".cfg-frow") : null;
+    if (row) {
+      row.classList.toggle("cfg-ignored", compoundingOn);
+      row.title = compoundingOn ? "Ignored: compounding sizes from fraction × leverage (no floor/ceiling clamp)" : "";
+    }
+  }
+  box.querySelectorAll('[data-parent="compounding"]').forEach((inp) => {
+    if (inp.dataset.subkey === "enabled") return;
+    const row = inp.closest ? inp.closest(".cfg-frow") : null;
+    if (row) {
+      row.classList.toggle("cfg-ignored", !compoundingOn);
+      row.title = compoundingOn ? "" : "Only applies when compounding is enabled";
+    }
+  });
 }
 function renderUcFields(obj) {
   const box = cfgEl("cfgUcFields"); box.replaceChildren();
@@ -1142,6 +1174,9 @@ function renderUcFields(obj) {
     if (hint) { const h = document.createElement("div"); h.className = "cfg-hint"; h.textContent = String(hint); frow.append(h); }
     box.append(frow);
   }
+  // Reflect the active sizing mode (dim fields the other mode ignores).
+  const _en = box.querySelector('[data-parent="compounding"][data-subkey="enabled"]');
+  applyCompoundingMode(_en ? _en.checked : false);
 }
 // Write current field values back into the textarea JSON.
 function syncUcFieldsToObj() {
