@@ -49,5 +49,16 @@
     "_comment_darwin": "Darwinian signal weighting — boosts signals that correlate with wins, decays those with losses. Activates after darwinMinSamples closes (both winners & losers required).",
     "darwinEnabled": true,
     "darwinRecalcEvery": 5,
-    "darwinMinSamples": 10
+    "darwinMinSamples": 10,
+
+    "_comment_compounding": "Opt-in money management: each trade margin = equity × marginFractionPerTrade; pauses new opens when the day's equity reaches baseline × (1 + dailyTargetPct). Baseline compounds each UTC day (or `timezone`). Off by default. NOTE: in compounding mode, notional is derived purely from fraction × leverage and is NOT clamped by deployAmountUsd/maxNotionalPerPosition — raise those if you also use the legacy fixed-$ path.",
+    "compounding": {
+        "enabled": false,
+        "marginFractionPerTrade": 0.333,
+        "dailyTargetPct": 0.10,
+        "dailyMaxLossPct": null,
+        "leverage": null,
+        "timezone": null,
+        "startingBaselineUsd": null
+    }
 }

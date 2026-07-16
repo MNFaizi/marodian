@@ -30,6 +30,7 @@ const USER_CONFIG_PATH = repoPath("user-config.json");
 const HOT_SECTIONS = [
   "risk", "management", "screening", "llm",
   "darwin", "indicators", "pnl", "opportunity", "symbolMemory",
+  "compounding",
 ];
 
 function parseBool(value, dflt = false) {
@@ -91,7 +92,7 @@ function applyUserConfigEnvLayering(u) {
  * Pure resolver: given user-config `u` and the CURRENT process.env, return a
  * fresh config object. Called once at boot and again on each reload.
  */
-function buildConfig(u) {
+export function buildConfig(u) {
   // ─── Exchange selection ────────────────────────────────────────────────────
   const exchangeId = String(process.env.EXCHANGE || "").toLowerCase() === "bybit" ? "bybit" : "binance";
   const testnetEnv =
@@ -261,6 +262,21 @@ function buildConfig(u) {
       host: nonEmptyString(u.dashboardHost, process.env.DASHBOARD_HOST, "127.0.0.1"),
       port: numeric(u.dashboardPort) ?? (Number(process.env.DASHBOARD_PORT) || 8080),
       token: nonEmptyString(u.dashboardToken, process.env.DASHBOARD_TOKEN, ""),
+    },
+
+    // ─── Compounding + Daily Target (opt-in money management) ─────────────
+    // Sizes each trade's margin as equity × marginFractionPerTrade and pauses
+    // new opens once the day's equity reaches baseline × (1 + dailyTargetPct).
+    // Baseline compounds each UTC day (or the configured timezone). Off by
+    // default → sizing/gates behave exactly as before. See daily-goal.js.
+    compounding: {
+      enabled: parseBool(u.compounding?.enabled, false),
+      marginFractionPerTrade: numeric(u.compounding?.marginFractionPerTrade) ?? 0.333,
+      dailyTargetPct: numeric(u.compounding?.dailyTargetPct) ?? 0.10,
+      dailyMaxLossPct: numeric(u.compounding?.dailyMaxLossPct) ?? null, // null = off
+      leverage: numeric(u.compounding?.leverage) ?? null,               // null → risk.defaultLeverage
+      timezone: nonEmptyString(u.compounding?.timezone, null),          // null → UTC
+      startingBaselineUsd: numeric(u.compounding?.startingBaselineUsd) ?? null,
     },
   };
 }
