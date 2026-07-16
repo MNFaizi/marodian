@@ -251,6 +251,35 @@ export async function openPosition({
       }
     }
 
+    // Server-side take-profit (opt-in via config.risk.serverSideTakeProfit). Like the
+    // SL, it's a mark-triggered safety net — NOT a replacement for the poller/trailing.
+    // It sits at the LLM's technical TP level (tpPrice), so if price hits that target
+    // while the poller lags or the agent is down, the close fills instantly (Bybit
+    // fires it in-engine) instead of ~5-10s late. Reconciliation already attributes
+    // the fill as TAKE_PROFIT via attributeServerSideClose (exit ≈ take_profit_price).
+    // Skipped when the LLM omitted a TP (tpPrice null) — the poller still covers it.
+    // NOTE: this is a HARD CEILING — it caps upside at tpPrice and fires before
+    // trailing arms if tpPrice is below the trailing trigger.
+    let tpOrder = null;
+    if (config.risk.serverSideTakeProfit && tpPrice != null) {
+      if (config.exchange.id === "binance" && config.exchange.testnet) {
+        log("warn", `Server-side TP skipped for ${sym} (Binance testnet has no conditional orders); exit poller covers take-profit`);
+      } else {
+        try {
+          tpOrder = await exchange.newOrder({
+            symbol: sym,
+            side: side === "LONG" ? "SELL" : "BUY",
+            type: "TAKE_PROFIT_MARKET",
+            stopPrice: roundToStep(tpPrice, filters.tickSize),
+            closePosition: true,
+            positionSide: "BOTH",
+          });
+        } catch (e) {
+          log("error", `TP order failed for ${sym}: ${e.message}`);
+        }
+      }
+    }
+
     // Record the ACTUAL margin mode from the exchange, not the config value — the
     // switch above can fail (and used to silently fall back to cross), so the ledger
     // must reflect what the position really opened as.
@@ -287,6 +316,7 @@ export async function openPosition({
       take_profit_price: tpPrice != null ? roundToStep(tpPrice, filters.tickSize) : null,
       order,
       stop_loss_order: slOrder,
+      take_profit_order: tpOrder,
     };
   } catch (error) {
     log("error", `openPosition failed for ${sym}: ${error.message}`);

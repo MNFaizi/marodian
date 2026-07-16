@@ -144,6 +144,7 @@ function buildConfig(u) {
       minBalanceToOpen: numeric(u.minBalanceToOpen) ?? 20,  // USDT wallet floor
       marginType: nonEmptyString(u.marginType, "ISOLATED"),  // ISOLATED | CROSSED
       serverSideStopLoss: parseBool(u.serverSideStopLoss, true), // place real SL order when live
+      serverSideTakeProfit: parseBool(u.serverSideTakeProfit, false), // place a real TP order at the LLM's technical TP level (mark-triggered hard ceiling). Off by default: unlike SL (pure protection), a fixed TP caps upside and fires before trailing arms.
     },
 
     // ─── Position Management ──────────────────────────────────

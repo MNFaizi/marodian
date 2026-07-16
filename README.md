@@ -173,7 +173,8 @@ Optionally tune risk/screening in `user-config.json` (copied in step 3):
 { "exchange": "bybit", "tradeMode": "paper", "testnet": false,
   "bybitAccountType": "UNIFIED",
   "maxLeverage": 5, "maxNotionalPerPosition": 500,
-  "maxPositions": 3, "marginType": "ISOLATED", "serverSideStopLoss": true }
+  "maxPositions": 3, "marginType": "ISOLATED",
+  "serverSideStopLoss": true, "serverSideTakeProfit": false }
 ```
 
 ### 5. Verify
