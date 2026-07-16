@@ -112,6 +112,11 @@ async function main() {
 
     case "evolve": return out(evolveThresholds());
 
+    case "daily-goal": {
+      const { getDailyGoalView } = await import("./src/core/daily-goal.js");
+      return out(await getDailyGoalView());
+    }
+
     case "performance": { const o = opts(rest, [], ["limit"]); return out(getPerformanceHistory({ limit: o.limit ? Number(o.limit) : undefined })); }
 
     case "blacklist":
@@ -126,7 +131,7 @@ async function main() {
     }
 
     default:
-      die(`Unknown command: ${sub || "(none)"}\nCommands: balance positions pnl orders candidates detail funding openinterest mark open close leverage screen manage config lessons evolve performance blacklist start`);
+      die(`Unknown command: ${sub || "(none)"}\nCommands: balance positions pnl orders candidates detail funding openinterest mark open close leverage screen manage config lessons evolve performance blacklist daily-goal start`);
   }
 }
 
