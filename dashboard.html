@@ -196,6 +196,15 @@
   .card > h2 .stale.stale-old { color: var(--red); }
   .card-body { padding: 0; }
 
+  /* ─── Daily Goal widget ─────────────────────────────────────────────────── */
+  #dailyGoalCard .dg-row { display:flex; gap:18px; flex-wrap:wrap; margin:10px 0 12px; padding: 0 16px; }
+  #dailyGoalCard .dg-row i { display:block; font-size:11px; color:var(--muted-2); font-style:normal; }
+  #dailyGoalCard .dg-row b { font-size:15px; }
+  #dailyGoalCard .dg-bar { height:8px; border-radius:6px; background:var(--border-soft); overflow:hidden; margin: 0 16px 14px; }
+  #dailyGoalCard .dg-fill { height:100%; background:var(--green); transition:width .4s ease; }
+  #dailyGoalCard.is-loss .dg-fill { background:var(--red); }
+  #dailyGoalCard.is-done .dg-fill { background:var(--green); }
+
   /* ─── Tables ────────────────────────────────────────────────────────────── */
   table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12.5px; }
   th, td { padding: 9px 14px; text-align: right; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
@@ -485,6 +494,15 @@
     <div class="kpi"><div class="label">Open</div><div class="val num" id="kOpen">—</div></div>
     <div class="kpi"><div class="label">Win Rate</div><div class="val num" id="kWin">—</div></div>
   </div>
+  <div class="card" id="dailyGoalCard" style="display:none">
+    <h2>Daily Goal <span class="pill" id="dgStatus">—</span></h2>
+    <div class="dg-row">
+      <span><i>Baseline</i><b id="dgBaseline" class="num">—</b></span>
+      <span><i>Target</i><b id="dgTarget" class="num">—</b></span>
+      <span><i>Now</i><b id="dgNow" class="num">—</b></span>
+    </div>
+    <div class="dg-bar" id="dgBar"><div class="dg-fill" id="dgFill" style="width:0%"></div></div>
+  </div>
 </header>
 
 <main class="grid">
@@ -626,7 +644,27 @@ async function pollOverview() {
     $("kOpen").textContent = a.open_positions ?? 0;
     $("kWin").textContent = d.stats && d.stats.win_rate != null ? d.stats.win_rate + "%" : "—";
     $("kRealized").textContent = money(a.closed_pnl_usd ?? (d.stats && d.stats.realized_pnl_usd));
+    renderDailyGoal(d.daily_goal);
   } catch (e) { /* transient */ }
+}
+
+function renderDailyGoal(g) {
+  const card = $("dailyGoalCard");
+  if (!card) return;
+  if (!g || !g.enabled) { card.style.display = "none"; return; }
+  card.style.display = "";
+  $("dgBaseline").textContent = money(g.baseline);
+  $("dgTarget").textContent = money(g.target);
+  $("dgNow").textContent = money(g.now_equity);
+  const pct = Math.max(0, Math.min(100, g.progress_pct ?? 0));
+  $("dgFill").style.width = pct + "%";
+  const status = $("dgStatus");
+  const label = g.status === "target_hit" ? "✓ target hit"
+    : g.status === "max_loss_hit" ? "✗ max-loss"
+    : `${pct}% to target`;
+  status.textContent = label;
+  card.classList.toggle("is-done", g.status === "target_hit");
+  card.classList.toggle("is-loss", g.status === "max_loss_hit");
 }
 
 // ─── Open positions ────────────────────────────────────────────────────────
