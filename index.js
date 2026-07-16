@@ -43,6 +43,7 @@ import {
     evolveThresholds,
 } from "./src/strategy/lessons.js";
 import { recordSymbolClose } from "./src/memory/symbol-memory.js";
+import { getDailyGoalView } from "./src/core/daily-goal.js";
 import { getDecisionSummary, appendDecision } from "./src/memory/decision-log.js";
 import {
     sendMessage,
@@ -69,6 +70,10 @@ function ageMinutes(tracked) {
     return Math.floor(
         (Date.now() - new Date(tracked.deployed_at).getTime()) / 60000,
     );
+}
+
+function shouldBlockSync(status) {
+    return status === "target_hit" || status === "max_loss_hit";
 }
 
 // ─── Screening cycle ────────────────────────────────────────────────────────
@@ -101,6 +106,30 @@ export async function runScreeningCycle({ silent = false } = {}) {
                 `Available $${portfolio.available_usdt} below min — skip`,
             );
             return { skipped: true, reason: "insufficient balance" };
+        }
+
+        // Compounding daily-target gate: skip the whole screening cycle (and the
+        // LLM call) once the day's equity reaches the target or the daily max-loss.
+        // Open positions are still managed/exited by the poller — not force-closed.
+        if (config.compounding?.enabled) {
+            try {
+                const view = await getDailyGoalView();
+                if (view && shouldBlockSync(view.status)) {
+                    log("screen", `Daily ${view.status} — skip screening (baseline $${view.baseline} → target $${view.target}, now $${view.now_equity})`);
+                    appendDecision({
+                        type: "no_deploy",
+                        actor: "SCREENER",
+                        summary: `Daily ${view.status}`,
+                        reason: view.status === "target_hit"
+                            ? `Equity $${view.now_equity} ≥ target $${view.target} — trading paused until next day`
+                            : `Equity $${view.now_equity} ≤ max-loss floor — trading paused until next day`,
+                        metrics: { baseline: view.baseline, target: view.target, now: view.now_equity },
+                    });
+                    return { skipped: true, reason: view.status };
+                }
+            } catch (e) {
+                log("warn", `daily-goal gate check failed: ${e.message} — proceed (fail-open)`);
+            }
         }
 
         const { candidates } = await getTopCandidates({
