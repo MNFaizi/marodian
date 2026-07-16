@@ -18,6 +18,7 @@
 import fs from "fs";
 import { REPO_ROOT, repoPath } from "../../repo-root.js";
 import { loadEnv } from "./envcrypt.js";
+import { log } from "./logger.js";
 
 export { REPO_ROOT, repoPath };
 
@@ -92,6 +93,22 @@ function applyUserConfigEnvLayering(u) {
  * Pure resolver: given user-config `u` and the CURRENT process.env, return a
  * fresh config object. Called once at boot and again on each reload.
  */
+/**
+ * Warn when compounding sizing + maxPositions would over-deploy capital:
+ * marginFractionPerTrade × maxPositions > 100% means the Nth open will be
+ * margin-blocked by the executor. Advisory only — the margin guard still
+ * enforces the real limit. Kept out of buildConfig so the resolver stays pure.
+ */
+export function warnCompoundingConfig(c = config) {
+  const cc = c?.compounding;
+  if (!cc?.enabled) return;
+  const frac = Number(cc.marginFractionPerTrade) || 0;
+  const maxPos = Math.max(1, Number(c?.risk?.maxPositions) || 1);
+  if (frac * maxPos > 1) {
+    log("warn", `compounding: marginFractionPerTrade ${frac} × maxPositions ${maxPos} = ${(frac * maxPos).toFixed(3)} > 100% — later opens today will be margin-blocked. Set marginFractionPerTrade ≈ 1/maxPositions.`);
+  }
+}
+
 export function buildConfig(u) {
   // ─── Exchange selection ────────────────────────────────────────────────────
   const exchangeId = String(process.env.EXCHANGE || "").toLowerCase() === "bybit" ? "bybit" : "binance";
@@ -286,6 +303,7 @@ export function buildConfig(u) {
 const _bootU = readUserConfigRaw();
 applyUserConfigEnvLayering(_bootU);
 export const config = buildConfig(_bootU);
+warnCompoundingConfig(config);
 
 /**
  * Mutate the HOT_SECTIONS leaves of the live `config` from a freshly-built one.
@@ -334,6 +352,7 @@ export function reloadConfig() {
   const u = readUserConfigSafe();
   if (u == null) return { ok: false, changed: [], reason: "bad user-config.json" };
   const changed = applyHot(config, buildConfig(u));
+  warnCompoundingConfig(config);
   return { ok: true, changed };
 }
 
