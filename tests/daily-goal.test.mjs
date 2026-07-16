@@ -13,8 +13,12 @@ test("round2", () => {
   assert.equal(round2(33), 33);
 });
 
-test("dayKeyFor UTC", () => {
+test("dayKeyFor UTC when timezone null", () => {
   assert.equal(dayKeyFor(new Date("2026-07-16T23:30:00Z"), null), "2026-07-16");
+});
+
+test("dayKeyFor UTC when timezone empty string", () => {
+  assert.equal(dayKeyFor(new Date("2026-07-16T23:30:00Z"), ""), "2026-07-16");
 });
 
 test("dayKeyFor timezone shifts the day", () => {

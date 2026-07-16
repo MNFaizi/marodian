@@ -20,10 +20,7 @@ export function round2(n) {
 /** YYYY-MM-DD for `date` in the given IANA timezone (null/empty = UTC). */
 export function dayKeyFor(date, timezone) {
   const opts = { year: "numeric", month: "2-digit", day: "2-digit" };
-  const fmt = new Intl.DateTimeFormat(
-    "en-CA",
-    timezone ? { ...opts, timeZone: timezone } : opts,
-  );
+  const fmt = new Intl.DateTimeFormat("en-CA", { ...opts, timeZone: timezone || "UTC" });
   return fmt.format(date); // en-CA → YYYY-MM-DD
 }
 
