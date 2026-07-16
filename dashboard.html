@@ -1079,12 +1079,10 @@ const UC_HIDDEN = new Set([
   "darwinEnabled", "darwinRecalcEvery", "darwinMinSamples", "dashboardHost", "dashboardPort",
 ]);
 // Sizing mode drives which field set the Fields view shows:
-//  • "default"  → legacy sizing fields (DEFAULT_ONLY) shown; compounding hidden.
-//  • "compound" → compounding fields shown; legacy sizing hidden.
+//  • "default"  → all legacy fields shown; compounding group hidden.
+//  • "compound" → ONLY the compounding fields shown; every other field hidden.
 // `compounding.enabled` is owned by the Sizing-mode chooser (not a group field).
 let _cfgSizeMode = "default"; // "default" | "compound"
-// Keys that only apply in the default (legacy) sizing mode.
-const DEFAULT_ONLY = new Set(["maxRiskBalancePct", "deployAmountUsd", "maxNotionalPerPosition"]);
 // Compounding sub-fields rendered as a dedicated group in compound mode.
 // Optional fields left blank stay unset (the resolver fills defaults).
 const COMP_FIELDS = [
@@ -1173,8 +1171,7 @@ function renderUcFields(obj) {
       box.append(group);
       continue;
     }
-    const frow = document.createElement("div"); frow.className = "cfg-frow";
-    if (DEFAULT_ONLY.has(k)) frow.classList.add("cfg-default-only"); // shown only in default mode
+    const frow = document.createElement("div"); frow.className = "cfg-frow cfg-default-only"; // hidden in compound mode
     const lbl = document.createElement("label"); lbl.className = "cfg-k"; lbl.textContent = k; frow.append(lbl);
     const inp = document.createElement("input"); inp.className = "cfg-v"; inp.dataset.key = k;
     inp.autocomplete = "off"; inp.spellcheck = false;
