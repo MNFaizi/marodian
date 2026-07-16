@@ -95,3 +95,132 @@ export function equityFromWalletAndPositions(wallet, positions = []) {
   }
   return round2(walletBal);
 }
+
+// ─── I/O layer ──────────────────────────────────────────────────────────────
+// NOTE: these imports appear mid-file (after the import-free pure core above).
+// ESM hoists `import` declarations to module scope, so they are available in
+// every function below regardless of textual position. Kept here so the pure
+// core in Task 4 stays import-free and unit-testable in isolation.
+
+import fs from "fs";
+import path from "node:path";
+import { config } from "./config.js";
+import { log } from "./logger.js";
+import { writeJsonAtomic } from "./atomic-write.js";
+import { repoPath } from "../../repo-root.js";
+import { getWalletBalances } from "../../tools/wallet.js";
+import { getMyPositions } from "../../tools/positions.js";
+
+// Evaluated per call so tests (and any future override) can redirect it.
+function filePath() {
+  return process.env.DAILY_GOAL_FILE
+    ? path.resolve(process.env.DAILY_GOAL_FILE)
+    : repoPath("daily-goals.json");
+}
+
+const EMPTY = () => ({ current: null, history: [] });
+
+function loadFile() {
+  try {
+    if (!fs.existsSync(filePath())) return EMPTY();
+    const d = JSON.parse(fs.readFileSync(filePath(), "utf8"));
+    if (!d || typeof d !== "object") return EMPTY();
+    return { current: d.current ?? null, history: Array.isArray(d.history) ? d.history : [] };
+  } catch (e) {
+    log("warn", `daily-goal: failed to read ${filePath()}: ${e.message}`);
+    return EMPTY();
+  }
+}
+
+function saveFile(state) {
+  try { writeJsonAtomic(filePath(), state); } catch (e) {
+    log("warn", `daily-goal: failed to write ${filePath()}: ${e.message}`);
+  }
+}
+
+/** Live equity (wallet + unrealized PnL). Calls the exchange. */
+export async function getEquityUsd() {
+  const wallet = await getWalletBalances();
+  const { positions } = await getMyPositions().catch(() => ({ positions: [] }));
+  return equityFromWalletAndPositions(wallet, positions || []);
+}
+
+function cfgValues() {
+  const c = config.compounding || {};
+  return {
+    dailyTargetPct: c.dailyTargetPct ?? 0.1,
+    dailyMaxLossPct: c.dailyMaxLossPct ?? null,
+    startingBaselineUsd: c.startingBaselineUsd ?? null,
+    timezone: c.timezone ?? null,
+  };
+}
+
+/**
+ * Resolve today's session, evaluate it against `equityUsd` (or live equity),
+ * persist, and return a read-only view. Returns null when compounding is off.
+ * On equity-read failure, logs and returns the last-known view without
+ * re-evaluating (fail-open: gates will not block on stale/unknown equity).
+ */
+export async function getDailyGoalView({ equityUsd } = {}) {
+  if (!config.compounding?.enabled) return null;
+  const cv = cfgValues();
+
+  let equity = equityUsd;
+  if (equity == null) {
+    try { equity = await getEquityUsd(); }
+    catch (e) {
+      log("warn", `daily-goal: equity read failed (${e.message}) — returning last-known view, gate fails open`);
+      const st = loadFile();
+      return st.current ? toView(true, st.current) : null;
+    }
+  }
+
+  const state = loadFile();
+  const today = dayKeyFor(new Date(), cv.timezone);
+  const { current, rolled, prev } = rollOverIfNeeded(state.current, today, equity, cv);
+  if (rolled && prev) {
+    state.history.unshift({
+      day: prev.day,
+      baseline_equity_usd: prev.baseline_equity_usd,
+      target_equity_usd: prev.target_equity_usd,
+      ending_equity_usd: prev.last_equity_usd,
+      status: prev.status,
+    });
+    state.history = state.history.slice(0, 365);
+  }
+  current.last_equity_usd = round2(equity);
+  current.status = evaluateStatus(equity, current);
+  state.current = current;
+  saveFile(state);
+  return toView(true, current);
+}
+
+function toView(enabled, s) {
+  return {
+    enabled,
+    day: s.day,
+    baseline: s.baseline_equity_usd,
+    target: s.target_equity_usd,
+    max_loss_equity: s.max_loss_equity_usd,
+    now_equity: s.last_equity_usd,
+    status: s.status,
+    opened_today: s.opened_today ?? 0,
+    progress_pct: progressPct(s.last_equity_usd, s.baseline_equity_usd, s.target_equity_usd),
+  };
+}
+
+/** True when new opens should be paused (target reached or daily max-loss hit). */
+export async function shouldBlockNewOpen({ equityUsd } = {}) {
+  const v = await getDailyGoalView({ equityUsd });
+  if (!v) return false;
+  return isBlockStatus(v.status);
+}
+
+/** Increment today's open counter (call after a successful open). No-op when off. */
+export async function recordOpen() {
+  if (!config.compounding?.enabled) return;
+  const state = loadFile();
+  if (!state.current) return;
+  state.current.opened_today = (state.current.opened_today ?? 0) + 1;
+  saveFile(state);
+}

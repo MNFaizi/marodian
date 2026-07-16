@@ -1,9 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { config } from "../src/core/config.js";
 import {
   round2, dayKeyFor, newSession, rollOverIfNeeded,
   evaluateStatus, isBlockStatus, progressPct,
   equityFromWalletAndPositions,
+  getDailyGoalView, getEquityUsd, shouldBlockNewOpen, recordOpen,
 } from "../src/core/daily-goal.js";
 
 const CFG = { dailyTargetPct: 0.1, dailyMaxLossPct: null, startingBaselineUsd: null };
@@ -94,4 +99,79 @@ test("equityFromWalletAndPositions: paper adds unrealized", () => {
 
 test("equityFromWalletAndPositions: live uses margin_balance as-is", () => {
   assert.equal(equityFromWalletAndPositions({ paper: false, margin_balance_usd: 30 }, [{ unrealized_pnl_usd: 5 }]), 30);
+});
+
+// ─── I/O layer (Task 5) ─────────────────────────────────────────────────────
+
+function tmpFile() {
+  return path.join(os.tmpdir(), `dg-${process.pid}-${Date.now()}.json`);
+}
+
+async function withEnabled(patch, fn) {
+  const savedFile = process.env.DAILY_GOAL_FILE;
+  const savedCfg = config.compounding;
+  const tmp = tmpFile();
+  process.env.DAILY_GOAL_FILE = tmp;
+  config.compounding = {
+    enabled: true, marginFractionPerTrade: 0.333, dailyTargetPct: 0.1,
+    dailyMaxLossPct: null, leverage: null, timezone: null, startingBaselineUsd: 30,
+    ...patch,
+  };
+  try { return await fn(tmp); } finally {
+    config.compounding = savedCfg;
+    if (savedFile === undefined) delete process.env.DAILY_GOAL_FILE; else process.env.DAILY_GOAL_FILE = savedFile;
+    try { fs.unlinkSync(tmp); } catch { /* */ }
+  }
+}
+
+test("getDailyGoalView returns null when disabled", async () => {
+  const saved = config.compounding;
+  config.compounding = { ...saved, enabled: false };
+  try { assert.equal(await getDailyGoalView({ equityUsd: 30 }), null); }
+  finally { config.compounding = saved; }
+});
+
+test("getDailyGoalView seeds, evaluates, persists, compounds target", async () => {
+  await withEnabled({}, async (tmp) => {
+    let v = await getDailyGoalView({ equityUsd: 32 });
+    assert.equal(v.enabled, true);
+    assert.equal(v.baseline, 30);
+    assert.equal(v.target, 33);
+    assert.equal(v.now_equity, 32);
+    assert.equal(v.status, "active");
+    assert.equal(v.progress_pct, 67); // (32-30)/(33-30) = 66.7 → 67
+    assert.ok(fs.existsSync(tmp));
+
+    // cross the target → target_hit, persisted
+    v = await getDailyGoalView({ equityUsd: 33.5 });
+    assert.equal(v.status, "target_hit");
+    assert.equal(v.progress_pct, 100);
+    const raw = JSON.parse(fs.readFileSync(tmp, "utf8"));
+    assert.equal(raw.current.status, "target_hit");
+  });
+});
+
+test("shouldBlockNewOpen reflects status", async () => {
+  await withEnabled({}, async () => {
+    assert.equal(await shouldBlockNewOpen({ equityUsd: 31 }), false);
+    assert.equal(await shouldBlockNewOpen({ equityUsd: 34 }), true);
+  });
+});
+
+test("recordOpen increments opened_today", async () => {
+  await withEnabled({}, async () => {
+    await getDailyGoalView({ equityUsd: 31 });
+    await recordOpen();
+    await recordOpen();
+    const v = await getDailyGoalView({ equityUsd: 31 });
+    assert.equal(v.opened_today, 2);
+  });
+});
+
+test("dailyMaxLossPct trips max_loss_hit", async () => {
+  await withEnabled({ dailyMaxLossPct: 0.05 }, async () => {
+    const v = await getDailyGoalView({ equityUsd: 28 }); // baseline 30 → floor 28.5; 28 < 28.5
+    assert.equal(v.status, "max_loss_hit");
+    assert.equal(await shouldBlockNewOpen({ equityUsd: 28 }), true);
+  });
 });
