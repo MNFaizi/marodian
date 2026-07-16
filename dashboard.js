@@ -246,7 +246,7 @@ async function apiOverview() {
     },
     state: getStateSummary(),
     stats,
-    daily_goal: await getDailyGoalView().catch(() => null),
+    daily_goal: await getDailyGoalView({ equityUsd: round2(walletBal + unrealized) }).catch(() => null),
   };
 }
 
