@@ -381,6 +381,21 @@ export function reloadScreeningThresholds() {
  * Returns { notional, leverage } — leverage may be higher than the caller's input.
  */
 export function computePositionNotional(walletUsd, leverage) {
+  // Compounding mode: margin = equity × fraction, notional = margin × leverage.
+  // Derived purely from the fraction — deliberately NOT clamped by the legacy
+  // deployAmountUsd floor or maxNotionalPerPosition ceiling (those are the
+  // fixed-$ controls and would silently truncate a compounding notional). The
+  // fraction itself is the risk control; maxLeverage + available-margin still
+  // guard the result (executor runSafetyChecks).
+  if (config.compounding?.enabled) {
+    const frac = Math.min(1, Math.max(0, Number(config.compounding.marginFractionPerTrade) || 0));
+    const maxLev = Math.max(1, config.risk.maxLeverage ?? 1);
+    const lev = Math.max(1, Math.min(maxLev, config.compounding.leverage ?? config.risk.defaultLeverage ?? 1));
+    const margin = Math.max(0, Number(walletUsd) || 0) * frac;
+    const notional = Math.round(margin * lev);
+    return { notional, leverage: lev, mode: "compounding" };
+  }
+
   const bal = Math.max(0, Number(walletUsd) || 0);
   const maxPos = Math.max(1, config.risk.maxPositions ?? 1);
   const margin = (bal * (config.risk.maxRiskBalancePct ?? 0.2)) / maxPos;

@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildConfig } from "../src/core/config.js";
+import { buildConfig, config, computePositionNotional } from "../src/core/config.js";
+
+function withCompounding(patch, fn) {
+  const saved = config.compounding;
+  config.compounding = { ...saved, ...patch };
+  try { return fn(); } finally { config.compounding = saved; }
+}
 
 test("compounding defaults when section absent", () => {
   const c = buildConfig({});
@@ -28,4 +34,36 @@ test("compounding honors nested user-config overrides", () => {
   assert.equal(c.compounding.leverage, 8);
   assert.equal(c.compounding.timezone, "Asia/Jakarta");
   assert.equal(c.compounding.startingBaselineUsd, 100);
+});
+
+test("compounding sizing: notional = equity × fraction × leverage", () => {
+  withCompounding({ enabled: true, marginFractionPerTrade: 0.333, leverage: 10 }, () => {
+    const r = computePositionNotional(30, 10); // equity 30
+    assert.equal(r.notional, 100);             // round(30 * 0.333 * 10) = round(99.9)
+    assert.equal(r.leverage, 10);
+    assert.equal(r.mode, "compounding");
+  });
+});
+
+test("compounding leverage falls back to defaultLeverage when null", () => {
+  withCompounding({ enabled: true, marginFractionPerTrade: 0.333, leverage: null }, () => {
+    const r = computePositionNotional(30, 99);
+    assert.equal(r.leverage, config.risk.defaultLeverage);
+    assert.equal(r.mode, "compounding");
+  });
+});
+
+test("compounding leverage is capped at maxLeverage", () => {
+  withCompounding({ enabled: true, marginFractionPerTrade: 0.333, leverage: 999 }, () => {
+    const r = computePositionNotional(30, 999);
+    assert.equal(r.leverage, config.risk.maxLeverage);
+  });
+});
+
+test("compounding disabled → legacy path (no mode field, clamped)", () => {
+  withCompounding({ enabled: false }, () => {
+    const r = computePositionNotional(1000, 3);
+    assert.equal(r.mode, undefined);
+    assert.ok(r.notional >= 1);
+  });
 });
