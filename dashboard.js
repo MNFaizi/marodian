@@ -32,6 +32,7 @@ import { getStateSummary, getTrackedPositions } from "./src/core/state.js";
 import { writeAtomic } from "./src/core/atomic-write.js";
 import { getRecentDecisions } from "./src/memory/decision-log.js";
 import { getPerformanceHistory, listLessons } from "./src/strategy/lessons.js";
+import { getDailyGoalView } from "./src/core/daily-goal.js";
 
 const HTML_FILE = repoPath("dashboard.html");
 const LOG_DIR = repoPath("logs");
@@ -200,7 +201,9 @@ async function apiOverview() {
   const stats = computeStats();
   const m = currentModeInfo();
   if (isPaperMode()) {
-    return { ...m, account: getAccount(), state: getStateSummary(), stats };
+    let daily_goal = null;
+    try { daily_goal = await getDailyGoalView(); } catch { /* compounding off or unreadable */ }
+    return { ...m, account: getAccount(), state: getStateSummary(), stats, daily_goal };
   }
   // Live mode (testnet or mainnet): pull the real exchange wallet/positions and
   // normalize them into the SAME flat `account` shape getAccount() returns in
@@ -243,6 +246,7 @@ async function apiOverview() {
     },
     state: getStateSummary(),
     stats,
+    daily_goal: await getDailyGoalView().catch(() => null),
   };
 }
 
