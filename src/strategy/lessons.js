@@ -32,6 +32,27 @@ function uid() { return `l_${Date.now().toString(36)}_${Math.random().toString(3
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 // ─── Lesson CRUD ────────────────────────────────────────────────────────────
+
+/**
+ * Build the free-text lesson line recorded on every close.
+ *
+ * Carries the full entry-time signal_snapshot (funding / OI / volume / RSI /
+ * trend / trend_score / momentum / signal_score) plus peak PnL (MFE), so
+ * outcome↔entry-indicator analysis can run on the lesson store alone — peak is
+ * the sharpest signal of whether an edge existed at entry even when the exit
+ * later gave it back. Pure: caller passes the precomputed hold minutes so this
+ * has no clock dependency and is trivially unit-testable.
+ */
+export function formatCloseLesson(rec, { closeReason, realizedPct, realizedUsd, win, holdMinutes } = {}) {
+  const snap = rec?.signal_snapshot || {};
+  const pct = realizedPct ?? "?";
+  const usd = realizedUsd ?? "?";
+  // Round floats to kill representation noise (e.g. 1.4 → 1.4000000000000001);
+  // integers print cleanly raw, so only the decimal fields go through rnd().
+  const rnd = (n, dp) => (n == null || !Number.isFinite(n)) ? "?" : Number(n.toFixed(dp));
+  return `${win ? "Win" : "Loss"}: ${rec?.symbol ?? "?"} ${rec?.side ?? "?"} ${rec?.leverage ?? "?"}x → ${closeReason ?? "?"} @ ${pct}% ($${usd}) after ${holdMinutes ?? "?"}m | score ${snap.signal_score ?? "?"} trend ${snap.trend_dir ?? "?"} trendScore ${snap.trend_score ?? "?"} funding ${rnd(snap.funding_rate, 8)} RSI ${rnd(snap.rsi_14, 2)} momentum ${rnd(snap.momentum_24h, 4)} OI ${snap.open_interest_usd ?? "?"} vol ${snap.volume_24h ?? "?"} peak ${rnd(rec?.peak_pnl_pct, 2)}%`;
+}
+
 export function addLesson({ text, tags = [], pinned = false } = {}) {
   if (!text || !String(text).trim()) return { success: false, error: "text required" };
   const data = load();
@@ -117,6 +138,7 @@ export function recordPerformance(entry = {}) {
     funding_paid_usd: entry.funding_paid_usd,
     close_reason: entry.close_reason,
     signal_snapshot: entry.signal_snapshot || null,
+    peak_pnl_pct: entry.peak_pnl_pct ?? null,
   };
   data.performance.unshift(rec);
   data.performance = data.performance.slice(0, MAX_PERF);

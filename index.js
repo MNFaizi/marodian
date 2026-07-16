@@ -41,6 +41,7 @@ import {
     getPerformanceHistory,
     addLesson,
     evolveThresholds,
+    formatCloseLesson,
 } from "./src/strategy/lessons.js";
 import { recordSymbolClose } from "./src/memory/symbol-memory.js";
 import { getDailyGoalView, equityFromWalletAndPositions } from "./src/core/daily-goal.js";
@@ -364,6 +365,7 @@ async function finalizeClose(
         close_reason: closeReason,
         funding_paid_usd: fundingUsd ?? null,
         signal_snapshot: rec.signal_snapshot || null,
+        peak_pnl_pct: rec.peak_pnl_pct ?? null,
     });
     recordSymbolClose({ symbol: rec.symbol, pnl_pct: realizedPct, reason: closeReason });
     appendDecision({
@@ -379,9 +381,8 @@ async function finalizeClose(
     const usdTxt = realizedUsd ?? "?";
     try {
         const win = (realizedUsd ?? 0) >= 0;
-        const snap = rec.signal_snapshot || {};
         addLesson({
-            text: `${win ? "Win" : "Loss"}: ${rec.symbol} ${rec.side} ${rec.leverage}x → ${closeReason} @ ${pctTxt}% ($${usdTxt}) after ${ageMinutes(rec) ?? "?"}m | score ${snap.signal_score ?? "?"} trend ${snap.trend_dir ?? "?"} funding ${snap.funding_rate ?? "?"} RSI ${snap.rsi_14 ?? "?"}`,
+            text: formatCloseLesson(rec, { closeReason, realizedPct, realizedUsd, win, holdMinutes: ageMinutes(rec) }),
             tags: [lessonTag, win ? "WIN" : "LOSS"],
         });
     } catch (e) {
