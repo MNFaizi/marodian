@@ -386,7 +386,7 @@
     font-size: 12.5px; box-sizing: border-box; }
   .cfg-row { display: flex; align-items: center; gap: 10px; margin: 5px 0; }
   .cfg-k { flex: 0 0 220px; font-family: var(--mono); font-size: 12px; color: var(--muted); word-break: break-all; }
-  .cfg-v { flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  .cfg-v, .cfg-cv { flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--border);
     border-radius: 6px; padding: 6px 10px; font-family: var(--mono); font-size: 12.5px; box-sizing: border-box; }
   .cfg-eye { flex: 0 0 auto; padding: 6px 9px; }
   .cfg-toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -417,6 +417,14 @@
   .cfg-uc-fields[hidden] { display: none; } /* explicit display:flex would otherwise defeat the hidden attr on JSON toggle */
   .cfg-frow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .cfg-frow input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
+  /* Compounding sub-group: a titled card inside the Fields view that expands the
+     nested compounding object into typed inputs instead of one raw-JSON box. */
+  .cfg-group { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px 12px;
+    margin: 8px 0; background: rgba(150,160,220,.03); }
+  .cfg-group-title { font-size: 12px; color: var(--text); font-family: var(--mono);
+    margin-bottom: 4px; letter-spacing: .02em; }
+  .cfg-group .cfg-hint { margin: 2px 0 8px; }
+  .cfg-group .cfg-frow .cfg-k { flex: 0 0 170px; }
   .cfg-hint { flex-basis: 100%; margin: 0 0 2px 228px; font-size: 11px; color: var(--muted); font-family: var(--mono); }
 
   /* ─── Danger confirmation gate (go-live / mainnet) ──────────────────────── */
@@ -1061,6 +1069,52 @@ const UC_HIDDEN = new Set([
   "screeningIntervalMin", "screeningModel", "managementModel", "generalModel",
   "darwinEnabled", "darwinRecalcEvery", "darwinMinSamples", "dashboardHost", "dashboardPort",
 ]);
+// Compounding sub-fields rendered as a dedicated group (instead of one raw-JSON
+// input) so the nested compounding object can be toggled/edited with typed
+// controls. Optional fields left blank stay unset (the resolver fills defaults).
+const COMP_FIELDS = [
+  { key: "enabled", label: "Enabled", kind: "bool",
+    hint: "Opt-in compounding + daily profit target. Off = today's behavior unchanged." },
+  { key: "marginFractionPerTrade", label: "Margin / trade", kind: "number",
+    hint: "Fraction of equity used as margin per trade. ≈ 1/maxPositions (e.g. 0.333 for 3 positions)." },
+  { key: "dailyTargetPct", label: "Daily target", kind: "number",
+    hint: "Pause new trades once the day's equity reaches baseline × (1 + this). e.g. 0.10 = +10%/day." },
+  { key: "dailyMaxLossPct", label: "Daily max-loss", kind: "number", optional: true,
+    hint: "Also pause if equity falls to baseline × (1 − this). Leave blank = off. e.g. 0.05" },
+  { key: "leverage", label: "Leverage", kind: "number", optional: true,
+    hint: "Fixed leverage for compounding trades (capped at maxLeverage). Leave blank = use defaultLeverage." },
+  { key: "timezone", label: "Timezone", kind: "string", optional: true,
+    hint: "IANA timezone for the daily reset boundary. Leave blank = UTC. e.g. Asia/Jakarta" },
+  { key: "startingBaselineUsd", label: "Start baseline", kind: "number", optional: true,
+    hint: "Manual seed for the first day's baseline (USD). Leave blank = first equity read." },
+];
+// Build the compounding group DOM. Inputs carry data-parent="compounding" +
+// data-subkey so syncUcFieldsToObj can write them back as a nested object.
+// Class is cfg-cv (NOT cfg-v) so the generic flat-field sync loop ignores them.
+function renderCompoundingGroup(v, hint) {
+  const group = document.createElement("div"); group.className = "cfg-group";
+  const title = document.createElement("div"); title.className = "cfg-group-title"; title.textContent = "compounding";
+  group.append(title);
+  if (hint) { const h = document.createElement("div"); h.className = "cfg-hint"; h.textContent = String(hint); group.append(h); }
+  for (const f of COMP_FIELDS) {
+    const val = v && Object.prototype.hasOwnProperty.call(v, f.key) ? v[f.key] : (f.kind === "bool" ? false : null);
+    const frow = document.createElement("div"); frow.className = "cfg-frow";
+    const lbl = document.createElement("label"); lbl.className = "cfg-k"; lbl.textContent = f.label;
+    frow.append(lbl);
+    const inp = document.createElement("input");
+    inp.className = "cfg-cv"; inp.dataset.parent = "compounding"; inp.dataset.subkey = f.key; inp.dataset.kind = f.kind;
+    inp.autocomplete = "off"; inp.spellcheck = false;
+    if (f.kind === "bool") { inp.type = "checkbox"; inp.checked = !!val; }
+    else if (f.kind === "number") { inp.type = "number"; inp.step = "any"; inp.value = val == null ? "" : val; }
+    else { inp.type = "text"; inp.value = val == null ? "" : val; }
+    if (f.optional) inp.placeholder = f.kind === "string" ? "UTC" : "default";
+    inp.dataset.origStr = JSON.stringify(val); // rendered default — leak detection on save
+    frow.append(inp);
+    if (f.hint) { const h = document.createElement("div"); h.className = "cfg-hint"; h.textContent = f.hint; frow.append(h); }
+    group.append(frow);
+  }
+  return group;
+}
 function renderUcFields(obj) {
   const box = cfgEl("cfgUcFields"); box.replaceChildren();
   if (obj["_comment"]) {
@@ -1070,6 +1124,10 @@ function renderUcFields(obj) {
   for (const [k, v] of Object.entries(obj)) {
     if (k === "_comment" || k.startsWith("_comment_")) continue;
     if (UC_HIDDEN.has(k)) continue;
+    if (k === "compounding" && v && typeof v === "object" && !Array.isArray(v)) {
+      box.append(renderCompoundingGroup(v, obj["_comment_compounding"]));
+      continue;
+    }
     const frow = document.createElement("div"); frow.className = "cfg-frow";
     const lbl = document.createElement("label"); lbl.className = "cfg-k"; lbl.textContent = k; frow.append(lbl);
     const inp = document.createElement("input"); inp.className = "cfg-v"; inp.dataset.key = k;
@@ -1101,6 +1159,25 @@ function syncUcFieldsToObj() {
     const inLive = Object.prototype.hasOwnProperty.call(_cfgUcLive, k);
     if (!inLive && JSON.stringify(val) === (inp.dataset.origStr ?? "")) continue;
     obj[k] = val;
+  }
+  // Compounding group → write back as a NESTED object (not a flat top-level key).
+  // Inputs are class cfg-cv with data-parent="compounding" (skipped by the loop above).
+  const compInps = cfgEl("cfgUcFields").querySelectorAll('[data-parent="compounding"]');
+  if (compInps.length) {
+    const liveComp = (_cfgUcLive.compounding && typeof _cfgUcLive.compounding === "object" && !Array.isArray(_cfgUcLive.compounding)) ? _cfgUcLive.compounding : null;
+    const comp = liveComp ? { ...liveComp } : {}; // preserve existing keys (incl. any not surfaced as fields)
+    let changed = !!liveComp; // keep an existing compounding block even if untouched
+    for (const inp of compInps) {
+      const sk = inp.dataset.subkey;
+      let val;
+      if (inp.dataset.kind === "bool") val = inp.checked;
+      else if (inp.dataset.kind === "number") val = inp.value === "" ? null : Number(inp.value);
+      else val = inp.value === "" ? null : inp.value;
+      if (JSON.stringify(val) !== (inp.dataset.origStr ?? "null")) changed = true; // user edited this field
+      if (val === null) { if (liveComp && Object.prototype.hasOwnProperty.call(liveComp, sk)) delete comp[sk]; }
+      else comp[sk] = val;
+    }
+    if (changed) obj.compounding = comp; else delete obj.compounding;
   }
   cfgEl("cfgUc").value = JSON.stringify(obj, null, 2) + "\n";
 }
