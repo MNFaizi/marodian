@@ -29,6 +29,7 @@ import { getPerformanceHistory, addLesson, listLessons, pinLesson, unpinLesson, 
 import { listStrategies, getStrategy, addStrategy, removeStrategy, setActiveStrategy } from "../src/strategy/strategy-library.js";
 import { addToBlacklist, removeFromBlacklist, listBlacklist } from "../src/memory/symbol-blacklist.js";
 import { setPositionInstruction } from "../src/core/state.js";
+import { equityFromWalletAndPositions, shouldBlockNewOpen, recordOpen } from "../src/core/daily-goal.js";
 import { getRecentDecisions } from "../src/memory/decision-log.js";
 
 const USER_CONFIG_PATH = repoPath("user-config.json");
@@ -65,13 +66,28 @@ async function runSafetyChecks(name, args = {}) {
       return { blocked: true, reason: `available $${bal.available_usdt} below min $${config.risk.minBalanceToOpen}` };
     }
 
-    // Dynamic sizing from risk budget. Leverage is raised (up to maxLeverage) to reach
-    // the min-open notional so margin/risk stays fixed; overrides any notional_usd the
-    // LLM passed. See computePositionNotional in config.js.
-    const sized = computePositionNotional(bal?.margin_balance_usd ?? 0, reqLev);
+    // Compounding mode: resolve live EQUITY (wallet + unrealized PnL) once from
+    // the balance + positions we already fetched, then gate on it AND size off it.
+    const equity = config.compounding?.enabled
+      ? equityFromWalletAndPositions(bal, pos?.positions || [])
+      : null;
+
+    // Daily profit-target / max-loss gate. Blocks new opens once the day's equity
+    // reaches the target. No-op when compounding is off. Pass the equity we just
+    // computed so shouldBlockNewOpen doesn't re-fetch the wallet/positions.
+    if (config.compounding?.enabled) {
+      if (await shouldBlockNewOpen({ equityUsd: equity })) {
+        return { blocked: true, reason: "daily target reached — trading paused until next day (compounding)" };
+      }
+    }
+
+    // Dynamic sizing. In compounding mode, size off live EQUITY; otherwise the
+    // realized margin balance. See computePositionNotional in config.js.
+    const sizingBalance = equity ?? (bal?.margin_balance_usd ?? 0);
+    const sized = computePositionNotional(sizingBalance, reqLev);
     args.notional_usd = sized.notional;
     args.leverage = sized.leverage;
-    log("sizing", `${sym}: notional $${sized.notional} @ ${sized.leverage}x (balance $${bal?.margin_balance_usd ?? 0})`);
+    log("sizing", `${sym}: notional $${sized.notional} @ ${sized.leverage}x (sizing balance $${sizingBalance}${sized.mode ? ` · ${sized.mode}` : ""})`);
 
     if (bal) {
       const marginNeeded = sized.notional / sized.leverage;
@@ -192,6 +208,7 @@ export async function executeTool(name, args = {}) {
 
     if (cleanName === "open_position" && success) {
       try { await notifyOpen(result); } catch (e) { log("warn", `notifyOpen failed: ${e.message}`); }
+      try { await recordOpen(); } catch (e) { log("warn", `recordOpen failed: ${e.message}`); }
     } else if (cleanName === "close_position" && success) {
       try { await notifyClose(result); } catch (e) { log("warn", `notifyClose failed: ${e.message}`); }
     }
