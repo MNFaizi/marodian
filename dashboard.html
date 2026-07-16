@@ -1102,11 +1102,29 @@ const COMP_FIELDS = [
 // Build the compounding group DOM. Inputs carry data-parent="compounding" +
 // data-subkey so syncUcFieldsToObj can write them back as a nested object.
 // Class is cfg-cv (NOT cfg-v) so the generic flat-field sync loop ignores them.
-function renderCompoundingGroup(v, hint) {
+function renderCompoundingGroup(v, hint, maxPositions) {
   const group = document.createElement("div"); group.className = "cfg-group";
   const title = document.createElement("div"); title.className = "cfg-group-title"; title.textContent = "compounding";
   group.append(title);
   if (hint) { const h = document.createElement("div"); h.className = "cfg-hint"; h.textContent = String(hint); group.append(h); }
+  // maxPositions is a top-level risk field, but compounding depends on it
+  // (concurrency + the margin-fraction ≈ 1/maxPositions guidance), so show it
+  // here in compound mode. data-link writes it back to the top level (not compounding.*).
+  {
+    const frow = document.createElement("div"); frow.className = "cfg-frow";
+    const lbl = document.createElement("label"); lbl.className = "cfg-k"; lbl.textContent = "Max positions";
+    frow.append(lbl);
+    const inp = document.createElement("input");
+    inp.className = "cfg-cv"; inp.type = "number"; inp.step = "1"; inp.dataset.kind = "number";
+    inp.dataset.link = "maxPositions";
+    inp.value = Number(maxPositions) > 0 ? Number(maxPositions) : "";
+    inp.autocomplete = "off"; inp.spellcheck = false;
+    frow.append(inp);
+    const h = document.createElement("div"); h.className = "cfg-hint";
+    h.textContent = "Max concurrent compounding trades. Set Margin / trade ≈ 1/this (e.g. 3 → 0.333).";
+    frow.append(h);
+    group.append(frow);
+  }
   for (const f of COMP_FIELDS) {
     const val = v && Object.prototype.hasOwnProperty.call(v, f.key) ? v[f.key] : (f.kind === "bool" ? false : null);
     const frow = document.createElement("div"); frow.className = "cfg-frow";
@@ -1166,7 +1184,7 @@ function renderUcFields(obj) {
     if (k === "_comment" || k.startsWith("_comment_")) continue;
     if (UC_HIDDEN.has(k)) continue;
     if (k === "compounding" && v && typeof v === "object" && !Array.isArray(v)) {
-      const group = renderCompoundingGroup(v, obj["_comment_compounding"]);
+      const group = renderCompoundingGroup(v, obj["_comment_compounding"], obj.maxPositions);
       group.classList.add("cfg-compound-only"); // shown only in compound mode
       box.append(group);
       continue;
@@ -1193,6 +1211,7 @@ function syncUcFieldsToObj() {
   const obj = _cfgUcObj();
   if (!obj) return; // malformed textarea — leave it as the source of truth
   for (const inp of cfgEl("cfgUcFields").querySelectorAll(".cfg-v")) {
+    if (inp.closest(".cfg-hidden")) continue; // hidden in the active mode — leave the live value in obj untouched
     const k = inp.dataset.key;
     let val;
     if (inp.dataset.kind === "bool") val = inp.checked;
@@ -1216,6 +1235,7 @@ function syncUcFieldsToObj() {
     // Switching to compound always persists the block (enabled:true) even with no edits.
     let changed = !!liveComp || compoundMode;
     for (const inp of compInps) {
+      if (inp.closest(".cfg-hidden")) continue; // group hidden in default mode — preserve live compounding as-is
       const sk = inp.dataset.subkey;
       const val = inp.dataset.kind === "number" ? (inp.value === "" ? null : Number(inp.value)) : (inp.value === "" ? null : inp.value);
       if (JSON.stringify(val) !== (inp.dataset.origStr ?? "null")) changed = true; // user edited this field
@@ -1225,6 +1245,15 @@ function syncUcFieldsToObj() {
     comp.enabled = compoundMode;
     if (changed) obj.compounding = comp; else delete obj.compounding;
   }
+  // Linked fields rendered inside the compounding group but written to top-level
+  // keys (e.g. maxPositions → risk.maxPositions). Only the visible editor (active
+  // mode) is saved; the hidden duplicate is left at its live value in obj.
+  cfgEl("cfgUcFields").querySelectorAll("[data-link]").forEach((inp) => {
+    if (inp.closest(".cfg-hidden")) return;
+    const link = inp.dataset.link;
+    const val = inp.dataset.kind === "number" ? (inp.value === "" ? null : Number(inp.value)) : (inp.value === "" ? null : inp.value);
+    if (val != null) obj[link] = val;
+  });
   cfgEl("cfgUc").value = JSON.stringify(obj, null, 2) + "\n";
 }
 // Load raw text → textarea, then show Fields if it parses, else JSON.
