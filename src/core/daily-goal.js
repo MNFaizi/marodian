@@ -103,7 +103,7 @@ export function equityFromWalletAndPositions(wallet, positions = []) {
 // core in Task 4 stays import-free and unit-testable in isolation.
 
 import fs from "fs";
-import path from "node:path";
+import path from "path";
 import { config } from "./config.js";
 import { log } from "./logger.js";
 import { writeJsonAtomic } from "./atomic-write.js";
@@ -141,8 +141,10 @@ function saveFile(state) {
 /** Live equity (wallet + unrealized PnL). Calls the exchange. */
 export async function getEquityUsd() {
   const wallet = await getWalletBalances();
-  const { positions } = await getMyPositions().catch(() => ({ positions: [] }));
-  return equityFromWalletAndPositions(wallet, positions || []);
+  const positions = wallet?.paper
+    ? ((await getMyPositions().catch(() => ({ positions: [] }))).positions || [])
+    : [];
+  return equityFromWalletAndPositions(wallet, positions);
 }
 
 function cfgValues() {
@@ -158,8 +160,10 @@ function cfgValues() {
 /**
  * Resolve today's session, evaluate it against `equityUsd` (or live equity),
  * persist, and return a read-only view. Returns null when compounding is off.
- * On equity-read failure, logs and returns the last-known view without
- * re-evaluating (fail-open: gates will not block on stale/unknown equity).
+ * On equity-read failure, logs and returns the last-known view without re-evaluating.
+ * If the failure spans a day boundary, returns null so the next successful read can
+ * roll over; otherwise a prior terminal status (target_hit / max_loss_hit) continues
+ * to hold until equity is readable again.
  */
 export async function getDailyGoalView({ equityUsd } = {}) {
   if (!config.compounding?.enabled) return null;
@@ -169,9 +173,12 @@ export async function getDailyGoalView({ equityUsd } = {}) {
   if (equity == null) {
     try { equity = await getEquityUsd(); }
     catch (e) {
-      log("warn", `daily-goal: equity read failed (${e.message}) — returning last-known view, gate fails open`);
+      log("warn", `daily-goal: equity read failed (${e.message}) — returning last-known view`);
       const st = loadFile();
-      return st.current ? toView(true, st.current) : null;
+      if (!st.current) return null;
+      const today = dayKeyFor(new Date(), cv.timezone);
+      if (st.current.day !== today) return null; // new day, can't roll over yet — fail open until next read
+      return toView(true, st.current);
     }
   }
 
